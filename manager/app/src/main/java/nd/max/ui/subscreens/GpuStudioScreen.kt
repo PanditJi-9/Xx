@@ -82,6 +82,7 @@ import nd.max.R
 import nd.max.core.hardware.GpuFrequencyWindow
 import nd.max.core.policy.DangerConsent
 import nd.max.core.hardware.GpuHardwareBackend
+import nd.max.core.hardware.GpuLockAnchor
 import nd.max.ui.component.MaxAiShortcut
 import nd.max.ui.component.rememberDangerGate
 import nd.max.ui.component.MaxDeviceInfoShortcut
@@ -819,15 +820,30 @@ private fun GpuRangeControls(
     var fixedFrequency by remember(device.path) { mutableStateOf(!device.rangeWritable) }
     var minIndex by remember(device.path, liveMinIndex) { mutableIntStateOf(liveMinIndex) }
     var maxIndex by remember(device.path, liveMaxIndex) { mutableIntStateOf(liveMaxIndex) }
-    // **مقبض التثبيت يبدأ من الواقع لا من السقف الحيّ.** إن كان العتاد مثبَّتًا الآن (أدنى = أعلى)
-    // فالمقبض على الدرجة المثبَّتة فعلًا؛ وإلا فعلى **أعلى درجة فعليّة للعتاد** (آخر السلّم، مثل
-    // ١٣٠٠)، لا على السقف الديناميكي الذي قد تكون المنصّة قصّته (مثل ١٠٤٠). طلب المالك
-    // (٢٠٢٦-١١-٢٦): عرض السقف الديناميكي هنا خطأ في التجربة.
+    // **مقبض التثبيت يبدأ من الواقع لا من أعلى السلّم.** إن كان العتاد مثبَّتًا الآن (أدنى = أعلى)
+    // فالمقبض على الدرجة المثبَّتة فعلًا؛ وإلا فعلى قفل محفوظ من جلسة سابقة، وإلا على أقرب درجة
+    // إلى التردد الذي تقوله الشاشة الآن — لا على ١٣٠٠ لمجرد أنها آخر السلّم. لقطة المالك
+    // (٢٠٢٦-١٢-١٢): الرسّام يعمل على ٧٥٤ (درجة ٧٥٢) وفتح التثبيت أظهر ١٣٠٠. وطلبُه السابق
+    // (٢٠٢٦-١١-٢٦) بقي محفوظًا: **السلّم يظلّ كاملًا حتى ١٣٠٠**، وإنما تغيّر أين يقف المقبض.
     val currentMin = pendingMin ?: device.minFreq
     val currentMax = pendingMax ?: device.maxFreq
     val lockedNow = currentMin != null && currentMin == currentMax
-    val initialLockIndex = if (lockedNow) liveMaxIndex else frequencies.lastIndex
-    var lockIndex by remember(device.path, initialLockIndex) { mutableIntStateOf(initialLockIndex) }
+    // نفس الرقم الذي تعرضه البطاقة أعلى الشاشة («التردد الحالي»)، ثم القراءة المقاسة احتياطًا.
+    val shownMhz = GpuFrequencyWindow.of(device).dynamicMaxMhz
+        ?: GpuHardwareBackend.frequencyMHz(device, device.currentFreq)?.toInt()
+        ?: state.liveMhz
+    val savedLockMhz = state.savedRequest
+        ?.takeIf { it.minFreq != null && it.minFreq == it.maxFreq }
+        ?.let { GpuHardwareBackend.frequencyMHz(device, it.minFreq)?.toInt() }
+    val anchoredIndex = GpuLockAnchor.index(
+        frequenciesMhz = frequencies.map { GpuHardwareBackend.frequencyMHz(device, it)?.toInt() ?: 0 },
+        currentMhz = shownMhz,
+        savedLockMhz = savedLockMhz,
+    ).coerceIn(0, frequencies.lastIndex)
+    val initialLockIndex = if (lockedNow) liveMaxIndex else anchoredIndex
+    // المفتاح `device.path` وحده: التردد الحيّ يُقرأ كل ١.٥ ثانية، ولو دخل في مفتاح `remember`
+    // لأعاد المقبض إلى الصفر تحت إصبع المستخدم أثناء السحب.
+    var lockIndex by remember(device.path) { mutableIntStateOf(initialLockIndex) }
     // **التثبيت يمتدّ إلى أعلى درجة فعليّة للعتاد** (آخر السلّم)، لا إلى السقف الديناميكي.
     // كان الشريط يُقصّ عند السقف الحيّ (مثل ١٠٤٠) فيبدو أنه أقصى ما يملكه الرسّام وهو دون
     // قدرته (١٣٠٠). الكتابة فوق السقف الحيّ تُكتب فعلًا ثم يُقاس ما أبقته المنصّة ويُعلَن
@@ -842,9 +858,14 @@ private fun GpuRangeControls(
             checked = fixedFrequency,
             onCheckedChange = { on ->
                 fixedFrequency = on
-                // **التبديل نفسه يُجهّز الطلب.** كان يقلب الحالة المحلية وحدها، فيبقى الطلب
-                // المعلّق من وضع المدى فيُطبَّق مدى بينما المستخدم يظنّ أنه ثبّت درجة.
-                if (on) vm.stageLock(frequencies[effectiveLockIndex])
+                // **التبديل نفسه يُجهّز الطلب ويبدأ من الواقع.** كان يقلب الحالة المحلية وحدها،
+                // فيبقى الطلب المعلّق من وضع المدى فيُطبَّق مدى بينما المستخدم يظنّ أنه ثبّت
+                // درجة؛ وكان يبدأ من أعلى السلّم فيرفع التردد بدل تثبيته حيث هو.
+                if (on) {
+                    val at = (if (lockedNow) liveMaxIndex else anchoredIndex).coerceIn(0, lockCeilingIndex)
+                    lockIndex = at
+                    vm.stageLock(frequencies[at])
+                }
             },
             subtitle = stringResource(
                 if (fixedFrequency) R.string.max_gpu_fixed_on_desc else R.string.max_gpu_fixed_off_desc
