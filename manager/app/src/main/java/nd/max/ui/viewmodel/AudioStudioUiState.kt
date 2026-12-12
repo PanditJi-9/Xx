@@ -142,6 +142,13 @@ data class AudioStudioUiState(
     val maxFxVerdict: AudioKnobVerdict? = null,
     /** جلسات العزف النشطة من مشغلات الوسائط (معرف الجلسة واسم الحزمة). */
     val activePlaybackSessions: Map<Int, String?> = emptyMap(),
+    /**
+     * تمكين المحرّك كما تقوله الخدمة الآن — لا كما تفترضه الواجهة.
+     *
+     * كان الافتراضي في الخدمة `true` والواجهة تقرؤه مباشرة، فينبض التبويب وتعمل المقابض بلا
+     * محرّك يعمل. صار الافتراضي `false`، وهذا الحقل هو ما تقرؤه الشاشة ويُحدَّث بعد كل تبديل.
+     */
+    val masterEnabled: Boolean = false,
     /** هل المعالجة واستمرار المؤثرات في الخلفية مُمكَّنة؟ */
     val backgroundProcessing: Boolean = true,
 )

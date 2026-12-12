@@ -71,6 +71,7 @@ import nd.max.core.audio.audioCapabilityVerdicts
 import nd.max.core.audio.measureAudioBackends
 import nd.max.core.audio.AudioStreamBackend
 import nd.max.core.audio.AudioStreamReading
+import nd.max.core.audio.AudioStrengthBounds
 import nd.max.core.audio.AudioStrengthSnapshot
 import nd.max.core.audio.AudioEffectLibraryPlan
 import nd.max.core.audio.AudioEffectLibrarySource
@@ -89,6 +90,7 @@ import nd.max.core.audio.audioKnobNotAttempted
 import nd.max.core.audio.pruneProfileForCapabilities
 import nd.max.core.audio.slugOf
 import nd.max.core.platform.EventLog
+import nd.max.ui.util.AudioEffectPrefs
 import javax.inject.Inject
 
 @HiltViewModel
@@ -155,10 +157,17 @@ class AudioStudioViewModel @Inject constructor(
                             presetIntensity = intensity, comparingOriginal = original ?: false)
                         if (context != null) {
                             if (preset != AudioSoundPreset.OFF && original != true) {
-                                nd.max.service.AudioEffectService.start(context, preset, intensity)
+                                // `setPreset` لا `start`: كلاهما يشغّل الخدمة، لكن `setPreset` يحسب
+                                // قيم النمط في محرّك التشغيل فورًا. `start` كانت تُشغّل الخدمة
+                                // وتترك القيم القديمة حتى يقرأها `onStartCommand` من النيّة —
+                                // فتفوز قيم الجلسة السابقة على النمط المختار لحظات.
+                                nd.max.service.AudioEffectService.setPreset(context, preset, intensity)
                             } else if (preset == AudioSoundPreset.OFF) {
                                 nd.max.service.AudioEffectService.stop(context)
                             }
+                            state = state.copy(
+                                masterEnabled = nd.max.service.AudioEffectService.masterEnabled,
+                            )
                         }
                     }
                 }
@@ -239,6 +248,23 @@ class AudioStudioViewModel @Inject constructor(
             val backends = measureAudioBackends(abilities, systemSnapshot)
             val activeSessions = nd.max.core.audio.AudioSessionTracker.get().activeSessions.value
             withContext(Dispatchers.IO) { runCatching { nd.max.core.audio.AudioSessionTracker.get().refreshViaRoot() } }
+            // **استعادة محرّك التشغيل عند فتح الشاشة**: المحفوظ هو قرار المستخدم، فإمّا يُشغَّل
+            // المعالج بالنمط المحفوظ (يُعيد حساب قيمه)، أو تُحمَّل قيم المقابض المحفوظة وحدها بلا
+            // تشغيل — فلا تُستأنف معالجة لم يطلبها أحد، ولا تُنسى قيم ضبطها بنفسه.
+            withContext(Dispatchers.IO) {
+                val savedEffect = AudioEffectPrefs.load(context)
+                if (!nd.max.service.AudioEffectService.isRunning) {
+                    if (savedEffect.enabled) {
+                        nd.max.service.AudioEffectService.start(
+                            context,
+                            savedEffect.preset,
+                            savedEffect.intensity,
+                        )
+                    } else {
+                        nd.max.service.AudioEffectService.restoreEngineFromPrefs(context)
+                    }
+                }
+            }
             state = state.copy(
                 loading = false,
                 presetDiagnostics = null,
@@ -259,6 +285,7 @@ class AudioStudioViewModel @Inject constructor(
                 ladder = backends.ladder,
                 backend = backends.selection,
                 activePlaybackSessions = activeSessions,
+                masterEnabled = nd.max.service.AudioEffectService.masterEnabled,
             )
         }
     }
@@ -934,6 +961,85 @@ class AudioStudioViewModel @Inject constructor(
     /** يُنسى الحكم بعد أن يُقرأ — فلا يبقى سطر «طُبِّق» وقراءةُ الشاشة تغيّرت تحته. */
     fun clearVerdict() {
         state = state.copy(lastVerdict = null, lastWrittenToken = null, knobVerdict = null, knobTarget = null)
+    }
+
+    /**
+     * مفتاح المحرّك من الشاشة — عبر ViewModel لا من الواجهة مباشرة.
+     *
+     * كان `AudioEffectService.toggleMaster` يُنادى من داخل التركيب: كتابةُ حالة عالميّة من
+     * الواجهة، بلا سطر سجلّ، وبلا تحديث لحالة الشاشة إن تغيّرت من مكان آخر. والفصل هنا يجعل
+     * الحالة المرئيّة (`state.masterEnabled`) تقرأ من الخدمة بعد الفعل، والسجلّ يسمّي ما جرى
+     * («أُرسل») لا ما لم يُقس بعد («طُبِّق»).
+     */
+    fun setMasterEnabled(context: Context, enabled: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                nd.max.service.AudioEffectService.toggleMaster(context, enabled)
+            }
+            state = state.copy(masterEnabled = nd.max.service.AudioEffectService.masterEnabled)
+            EventLog.audioOp(
+                target = "engine_master",
+                outcome = if (enabled) "dispatched_on" else "dispatched_off",
+                token = nextToken(),
+                reason = "user",
+                expected = enabled.toString(),
+                actual = nd.max.service.AudioEffectService.isRunning.toString(),
+            )
+        }
+    }
+
+    /**
+     * كتابة درجة في منحنى المعادل — درجة واحدة، لا مدى.
+     *
+     * الشاشة كانت تكتبها مباشرة على الخدمة أثناء السحب؛ فكل بكسل يبني المؤثّرات على كل الجلسات
+     * في خيط الواجهة. الآن تُرسل إلى الخدمة التي تُجمّع التطبيق في خيطها الخلفي.
+     */
+    fun applyEngineEqBand(context: Context, bandIndex: Int, gainDb: Int) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                nd.max.service.AudioEffectService.updateEqualizerBand(bandIndex, gainDb)
+            }
+            EventLog.audioOp(
+                target = "engine_eq_$bandIndex",
+                outcome = "dispatched",
+                token = nextToken(),
+                expected = gainDb.toString(),
+            )
+        }
+    }
+
+    /**
+     * كتابة مقبض قوة (باس/محيط/جهارة).
+     *
+     * الوحدة مُعلنة في الاسم: الباس والمحيط نِسب ٠‏..‏١٠٠، والجهارة dB في الواجهة تُحوَّل إلى
+     * milliBel كما تتوقّعه المنصّة. والتحويل هنا مرة واحدة لا في الشاشة، فلا يُخزَّن رقمان
+     * لمعنى واحد.
+     */
+    fun applyEngineStrength(context: Context, kind: AudioEffectKind, percentOrDb: Int) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                when (kind) {
+                    AudioEffectKind.BASS_BOOST ->
+                        nd.max.service.AudioEffectService.updateBassBoost(percentOrDb)
+
+                    AudioEffectKind.VIRTUALIZER ->
+                        nd.max.service.AudioEffectService.updateVirtualizer(percentOrDb)
+
+                    AudioEffectKind.LOUDNESS ->
+                        nd.max.service.AudioEffectService.updateLoudness(
+                            (percentOrDb * 100).coerceIn(0, AudioStrengthBounds.UI_LOUDNESS_MAX_MB),
+                        )
+
+                    else -> return@withContext
+                }
+            }
+            EventLog.audioOp(
+                target = "engine_${kind.token}",
+                outcome = "dispatched",
+                token = nextToken(),
+                expected = percentOrDb.toString(),
+            )
+        }
     }
 
     /** Release every effect and stop capture when the navigation ViewModel is cleared. */

@@ -14,6 +14,8 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
+import android.os.Handler
+import android.os.HandlerThread
 import androidx.lifecycle.LifecycleService
 import nd.max.R
 import nd.max.core.audio.AudioEffectKind
@@ -40,11 +42,19 @@ import java.util.concurrent.ConcurrentHashMap
 class AudioEffectService : LifecycleService() {
 
     companion object {
+        /**
+         * هل الخدمة حيّة الآن؟ تُقرأ من خيط التطبيق وخيط التطبيقية معًا، فتُعلَن `@Volatile`.
+         */
+        @Volatile
         var isRunning = false
             private set
 
+        /**
+         * تمكين المحرّك. الافتراضي **false** لا true: إعلانُ «مُمكَّن» قبل أن يبدأ شيء كان
+         * يكذب على الواجهة (نبض التبويب، مقابض فعّالة) وعلى المستخدم. ومن بدأ فعلًا يكتبها true.
+         */
         @Volatile
-        var masterEnabled: Boolean = true
+        var masterEnabled: Boolean = false
             private set
 
         @Volatile
@@ -79,25 +89,133 @@ class AudioEffectService : LifecycleService() {
         const val EXTRA_PRESET = "extra_preset"
         const val EXTRA_INTENSITY = "extra_intensity"
 
+        /** تأجيل حفظ القيم المتغيّرة بسرعة (سحب المقبض) — يمنع كتابة تفضيل لكل بكسل. */
+        private const val PERSIST_DELAY_MS = 500L
+
         private val sessionEffects = ConcurrentHashMap<Int, MutableMap<AudioEffectKind, AudioEffectSession>>()
+
+        /** سياق التطبيق لكتابة التفضيلات من خيط التطبيق بلا تسريب نشاط. */
+        @Volatile
+        private var appContext: Context? = null
+
+        /** هل حُمّلت قيم المحرّك (من وصفة أو تفضيلات)؟ يمنع محو قيم المستخدم عند تشغيل بلا وصفة. */
+        @Volatile
+        private var engineLoaded = false
+
+        /**
+         * خيط واحد لتطبيق المؤثرات — لا خيط الواجهة.
+         *
+         * كان كل `update*` (وأثناء سحب المقبض: كل بكسل) ينادي `applyCurrentSettingsToAllSessions()`
+         * **على خيط المنادي**، فيُنشئ المؤثرات ويكتبها على كل جلسة نشطة في مسار اللمس نفسه. صار
+         * التطبيق يُصفّ في هذا الخيط ويُدمج (آخر طلب يُلغي ما قبله)، فالسحب لا يحجز الواجهة ولا
+         * يُنشئ مؤثرًا لكل حركة. و`AudioEffect` يحتاج `Looper`، وهذا الخيط يملكه.
+         */
+        private val applyThread: HandlerThread by lazy {
+            HandlerThread("max-audio-apply").apply { start() }
+        }
+        private val applyHandler: Handler by lazy { Handler(applyThread.looper) }
+        private val applyRunnable = Runnable { applyNow() }
+        private val persistRunnable = Runnable { persistNow() }
+
+        private fun rememberContext(context: Context) {
+            appContext = context.applicationContext
+        }
+
+        /**
+         * تحميل قيم المقابض المحفوظة متى لم تكن محمّلة. لا تمسّ التمكين ولا الوصفة.
+         *
+         * وُجدت لأن `start` كانت تكتب الوصفة وشدّتها فقط، فمن ضبط المقابض يدويًّا ثم أُعيد تشغيل
+         * العملية عاد المحرّك إلى أصفار (أو قيم وصفة) وضاع ضبطه «المُطبَّق».
+         */
+        private fun loadEngineFromPrefs(context: Context) {
+            if (engineLoaded) return
+            val saved = AudioEffectPrefs.load(context)
+            manualEqBands = saved.eqBands
+            bassBoostPercent = saved.bassPercent
+            virtualizerPercent = saved.virtualizerPercent
+            loudnessGainMb = saved.loudnessMb
+            engineLoaded = true
+        }
+
+        /**
+         * يُظهر قيم المقابض المحفوظة للواجهة حين لا تكون الخدمة حيّة (فتح الشاشة بعد إقلاع).
+         * ولا يعيد الكتابة ولا يشغّل شيئًا — قراءة فقط.
+         */
+        fun restoreEngineFromPrefs(context: Context) {
+            rememberContext(context)
+            loadEngineFromPrefs(context)
+        }
+
+        private fun persistNow() {
+            val context = appContext ?: return
+            AudioEffectPrefs.save(
+                context,
+                enabled = masterEnabled,
+                preset = activePreset,
+                intensity = activeIntensity,
+                eqBands = manualEqBands,
+                bassPercent = bassBoostPercent,
+                virtualizerPercent = virtualizerPercent,
+                loudnessMb = loudnessGainMb,
+            )
+        }
+
+        private fun persistSoon() {
+            if (appContext == null) return
+            applyHandler.removeCallbacks(persistRunnable)
+            applyHandler.postDelayed(persistRunnable, PERSIST_DELAY_MS)
+        }
+
+        private fun scheduleApply() {
+            applyHandler.removeCallbacks(applyRunnable)
+            applyHandler.post(applyRunnable)
+        }
+
+        private fun scheduleReleaseAll() {
+            applyHandler.removeCallbacks(applyRunnable)
+            applyHandler.post { releaseAllEffectsNow() }
+        }
+
+        /** الوصفة تُنسخ إلى قيم المحرّك مرة واحدة، فيقرأ التطبيق ما سيُسمع لا ما كُتب في الواجهة. */
+        private fun applyPresetValues(preset: AudioSoundPreset, intensity: Int) {
+            val values = audioPresetValues(preset).scaledBy(intensity)
+            manualEqBands = values.eqGainsDb
+            bassBoostPercent = values.bassPercent
+            virtualizerPercent = values.virtualizerPercent
+            loudnessGainMb = values.loudnessMb
+            engineLoaded = true
+        }
+
+        /** تحرير يدوي يفصل الوصفة: المقبض صار المصدر، لا وصفة قديمة تُعاد فوقه. */
+        private fun markManualEdit() {
+            activePreset = AudioSoundPreset.OFF
+            engineLoaded = true
+            scheduleApply()
+            persistSoon()
+        }
 
         private val trackerListener = object : AudioSessionTracker.SessionListener {
             override fun onSessionOpened(sessionId: Int, packageName: String?) {
                 if (!isRunning || !masterEnabled) return
-                applyCurrentSettingsToSession(sessionId)
+                applyHandler.post { applyCurrentSettingsToSession(sessionId) }
             }
 
             override fun onSessionClosed(sessionId: Int) {
-                releaseSession(sessionId)
+                applyHandler.post { releaseSession(sessionId) }
             }
         }
 
         fun start(context: Context, preset: AudioSoundPreset = activePreset, intensity: Int = activeIntensity) {
+            rememberContext(context)
             masterEnabled = true
             activePreset = preset
             activeIntensity = intensity
-            // القرار يُحفظ قبل الإقلاع: من أُعيد جهازه يجد الصوت كما تركه (§3 من الطلب).
-            AudioEffectPrefs.save(context, enabled = true, preset = preset, intensity = intensity)
+            // القيم تُحسب **الآن** لا في `onStartCommand` وحدها: الشاشة تقرأ الاستاتيكات فورًا،
+            // وكانت تراها قديمة حتى يصل الأمر إلى الخدمة. والوصفة OFF لا تمسح قيم المستخدم.
+            if (preset != AudioSoundPreset.OFF) applyPresetValues(preset, intensity)
+            else loadEngineFromPrefs(context)
+            // القرار وقيمه يُحفظان قبل الإقلاع: من أُعيد جهازه يجد الصوت كما تركه (§3 من الطلب).
+            persistNow()
             val intent = Intent(context, AudioEffectService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_PRESET, preset.token)
@@ -108,9 +226,10 @@ class AudioEffectService : LifecycleService() {
         }
 
         fun stop(context: Context) {
+            rememberContext(context)
             masterEnabled = false
             activePreset = AudioSoundPreset.OFF
-            AudioEffectPrefs.save(context, enabled = false, preset = AudioSoundPreset.OFF, intensity = activeIntensity)
+            persistNow()
             val intent = Intent(context, AudioEffectService::class.java).apply {
                 action = ACTION_STOP
             }
@@ -119,16 +238,11 @@ class AudioEffectService : LifecycleService() {
         }
 
         fun setPreset(context: Context, preset: AudioSoundPreset, intensity: Int = 50) {
+            rememberContext(context)
             activePreset = preset
             activeIntensity = intensity
-            AudioEffectPrefs.save(context, enabled = masterEnabled, preset = preset, intensity = intensity)
-            if (preset != AudioSoundPreset.OFF) {
-                val values = audioPresetValues(preset).scaledBy(intensity)
-                manualEqBands = values.eqGainsDb
-                bassBoostPercent = values.bassPercent
-                virtualizerPercent = values.virtualizerPercent
-                loudnessGainMb = values.loudnessMb
-            }
+            if (preset != AudioSoundPreset.OFF) applyPresetValues(preset, intensity)
+            persistNow()
             if (!isRunning && preset != AudioSoundPreset.OFF) {
                 start(context, preset, intensity)
             } else {
@@ -141,33 +255,35 @@ class AudioEffectService : LifecycleService() {
             if (bandIndex in updated.indices) {
                 updated[bandIndex] = gainDb.coerceIn(-15, 15)
                 manualEqBands = updated
-                applyCurrentSettingsToAllSessions()
+                markManualEdit()
             }
         }
 
         fun updateAllEqualizerBands(bands: List<Int>) {
             manualEqBands = bands.map { it.coerceIn(-15, 15) }
-            applyCurrentSettingsToAllSessions()
+            markManualEdit()
         }
 
         fun updateBassBoost(percent: Int) {
             bassBoostPercent = percent.coerceIn(0, 100)
-            applyCurrentSettingsToAllSessions()
+            markManualEdit()
         }
 
         fun updateVirtualizer(percent: Int) {
             virtualizerPercent = percent.coerceIn(0, 100)
-            applyCurrentSettingsToAllSessions()
+            markManualEdit()
         }
 
         fun updateLoudness(gainMb: Int) {
             loudnessGainMb = gainMb.coerceIn(0, 3000)
-            applyCurrentSettingsToAllSessions()
+            markManualEdit()
         }
 
         fun toggleMaster(context: Context, enabled: Boolean) {
+            rememberContext(context)
             masterEnabled = enabled
-            AudioEffectPrefs.save(context, enabled = enabled, preset = activePreset, intensity = activeIntensity)
+            if (!engineLoaded) loadEngineFromPrefs(context)
+            persistNow()
             if (enabled) {
                 if (!isRunning) start(context)
                 else applyCurrentSettingsToAllSessions()
@@ -177,12 +293,13 @@ class AudioEffectService : LifecycleService() {
         }
 
         fun onSessionOpened(context: Context, sessionId: Int) {
+            rememberContext(context)
             if (!isRunning || !masterEnabled) return
-            applyCurrentSettingsToSession(sessionId)
+            applyHandler.post { applyCurrentSettingsToSession(sessionId) }
         }
 
         fun onSessionClosed(sessionId: Int) {
-            releaseSession(sessionId)
+            applyHandler.post { releaseSession(sessionId) }
         }
 
         private fun releaseSession(sessionId: Int) {
@@ -192,7 +309,13 @@ class AudioEffectService : LifecycleService() {
             }
         }
 
+        /** يُدمج الطلب على خيط التطبيق: أحدث حالة فقط تُطبَّق، لا طابور طلبات. */
         private fun applyCurrentSettingsToAllSessions() {
+            scheduleApply()
+        }
+
+        /** جسم التطبيق الفعلي — لا يُنادى إلا من خيط `max-audio-apply`. */
+        private fun applyNow() {
             if (!masterEnabled) return
             // تطبيق على الجلسة العامة 0
             applyCurrentSettingsToSession(0)
@@ -288,7 +411,13 @@ class AudioEffectService : LifecycleService() {
             }
         }
 
+        /** يُدمج التحرير على خيط التطبيق — لا يُحرَّر مؤثر أثناء تطبيق مقبض عليه. */
         private fun releaseAllEffects() {
+            scheduleReleaseAll()
+        }
+
+        /** تحرير فعلي — لا يُنادى إلا من خيط `max-audio-apply`. */
+        private fun releaseAllEffectsNow() {
             sessionEffects.values.forEach { map ->
                 map.values.forEach { runCatching { it.release() } }
             }
@@ -301,6 +430,15 @@ class AudioEffectService : LifecycleService() {
         // بوّابة الخدمة: خدمة تعمل على نسخة معدَّلة تُنفّذ طلب المعدِّل بلا واجهة أصلًا.
         if (SecurityEnforcement.refuseService(this, IntegrityCheckpoint.SERVICE)) return
         isRunning = true
+        rememberContext(this)
+        // استعادة ما حُفظ قبل إنشاء الخدمة: إعادة تشغيل النظام تُنشئها بلا نيّة، فبلا هذا كانت
+        // القيم تعود أصفارًا وتُمحى وصفة المستخدم — أو تُقرأ مطفأةً وهي محفوظة مُمكَّنة.
+        AudioEffectPrefs.load(this).let { saved ->
+            masterEnabled = saved.enabled
+            activePreset = saved.preset
+            activeIntensity = saved.intensity
+        }
+        loadEngineFromPrefs(this)
         startOverlayForeground(
             OverlayNotice(
                 channelId = CHANNEL_ID,
@@ -325,6 +463,11 @@ class AudioEffectService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         val action = intent?.action
         if (action == ACTION_STOP) {
+            // إيقاف الإشعار كان يُنهي الخدمة وحدها، فيبقى التفضيل `enabled=true` ويُعاد تشغيلها
+            // عند الإقلاع التالي — «إيقاف» لا يُوقف. صار يُحفظ القرار قبل الإنهاء.
+            masterEnabled = false
+            activePreset = AudioSoundPreset.OFF
+            persistNow()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -333,15 +476,13 @@ class AudioEffectService : LifecycleService() {
         val preset = token?.let { AudioSoundPreset.ofToken(it) }
         if (intent != null && preset != null) {
             val intensity = intent.getIntExtra(EXTRA_INTENSITY, activeIntensity)
+            masterEnabled = true
             activePreset = preset
             activeIntensity = intensity
             if (preset != AudioSoundPreset.OFF) {
-                val values = audioPresetValues(preset).scaledBy(intensity)
-                manualEqBands = values.eqGainsDb
-                bassBoostPercent = values.bassPercent
-                virtualizerPercent = values.virtualizerPercent
-                loudnessGainMb = values.loudnessMb
+                applyPresetValues(preset, intensity)
             }
+            persistNow()
         }
 
         applyCurrentSettingsToAllSessions()
@@ -352,7 +493,10 @@ class AudioEffectService : LifecycleService() {
         isRunning = false
         AudioSessionTracker.get().removeListener(trackerListener)
         AudioSessionTracker.get().stopMonitoring(this)
-        releaseAllEffects()
+        // إزالة الطلبات المعلّقة ثم تحرير فعلي على خيط التطبيق: لا تطبيق يبدأ بعد التحرير.
+        applyHandler.removeCallbacks(applyRunnable)
+        applyHandler.removeCallbacks(persistRunnable)
+        scheduleReleaseAll()
         super.onDestroy()
     }
 }

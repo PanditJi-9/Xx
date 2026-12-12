@@ -97,6 +97,7 @@ import nd.max.core.audio.AudioWriteOutcome
 import nd.max.core.audio.audioBackendRoleOf
 import nd.max.core.audio.audioDbFormat
 import nd.max.core.audio.AudioSessionTracker
+import nd.max.core.audio.AudioClarityMapping
 import nd.max.core.audio.AudioStrengthBounds
 import nd.max.core.audio.AudioSoundPreset
 import nd.max.service.AudioEffectService
@@ -276,7 +277,7 @@ private fun strengthToPercent(strength: Int): Int =
  * الاثنين تسكن أعمدة تبويب المحرّك — فلا أيقونة تنبض بلا قراءة تسندها.
  */
 private fun engineActive(state: AudioStudioUiState): Boolean =
-    state.spectrumRunning || state.enabled.values.any { it == true } || AudioEffectService.masterEnabled
+    state.spectrumRunning || state.enabled.values.any { it == true } || state.masterEnabled
 
 /**
  * `LIVE` — **أُعيد بناؤه من الصفر**: بطاقة المخرج ([AudioHeroCard])، ثم بطاقة واحدة لكل الدفقات
@@ -348,13 +349,19 @@ private fun AudioEngineTab(
 ) {
     val tracker = remember { AudioSessionTracker.get() }
     val activeSessions by tracker.activeSessions.collectAsState()
-    var masterEnabled by remember { mutableStateOf(AudioEffectService.masterEnabled) }
+    // **المفتاح يقرأ من الحالة لا من ساكنة الخدمة**: `masterEnabled` كان يُنسخ مرّة عند التركيب
+    // فلا يرى إيقافًا جاء من نمط OFF أو من الخدمة. ومصدرُ الحقيقة واحد: `state.masterEnabled`
+    // يحدّثه الـViewModel بعد كل فعل، والخدمة وحدها تكتب الساكنة.
+    val masterEnabled = state.masterEnabled
     var eqBands by remember { mutableStateOf(AudioEffectService.manualEqBands) }
     var bassBoost by remember { mutableIntStateOf(AudioEffectService.bassBoostPercent) }
     var virtualizer by remember { mutableIntStateOf(AudioEffectService.virtualizerPercent) }
     var loudnessMb by remember { mutableIntStateOf(AudioEffectService.loudnessGainMb) }
-    var vocalClarity by remember { mutableIntStateOf(0) }
     var activePreset by remember { mutableStateOf(AudioEffectService.activePreset) }
+    // **سقف الجهارة كما أعلنّاه لا كما اخترعناه**: المقبض كان يمتدّ إلى ٣٠ dB بينما سقف الواجهة
+    // المعلن `AudioStrengthBounds.UI_LOUDNESS_MAX_MB = 1000` أي ١٠ dB. فكان الشريط يَعِد بثلاثة
+    // أضعاف ما تقبله الواجهة نفسها، ثم تقصّه الخدمة عند ٣٠٠٠ mB صامتة. الرقم الآن مشتقٌّ من السقف.
+    val loudnessMaxDb = AudioStrengthBounds.UI_LOUDNESS_MAX_MB / 100
 
     // **والعرض يتبع الحالة لا قراءةً متزامنة:** بعد أن صار الفعل واحدًا عبر المحكِّم (انظر `onPresetSelect`
     // أدناه)، تصل النتائج من `state` بعد إعادة القراءة، لا من قراءة قد تسبق الكتابة.
@@ -394,11 +401,7 @@ private fun AudioEngineTab(
             ?: state.route?.active?.productName
             ?: stringResource(R.string.max_audio_device_speaker),
         deviceType = state.activeDevice?.typeCode,
-        onToggle = {
-            val next = !masterEnabled
-            masterEnabled = next
-            AudioEffectService.toggleMaster(context, next)
-        },
+        onToggle = { viewModel.setMasterEnabled(context, !masterEnabled) },
     )
 
     // **أنماط الصوت — الطريق الذي كان مبنيًّا بالكامل ولا باب له:** `AudioSoundPresetsSection` (٢٨٠ سطرًا)
@@ -428,7 +431,8 @@ private fun AudioEngineTab(
                 updated[bandIndex] = gainDb
                 eqBands = updated
                 activePreset = AudioSoundPreset.OFF
-                AudioEffectService.updateEqualizerBand(bandIndex, gainDb)
+                // عبر الـViewModel: درجات السحب لا تُثقل خيط الواجهة ولا تفلت من سطر السجلّ.
+                viewModel.applyEngineEqBand(context, bandIndex, gainDb)
             }
         },
         onPresetSelect = { preset ->
@@ -461,7 +465,7 @@ private fun AudioEngineTab(
                 enabled = masterEnabled,
                 onValueChange = {
                     bassBoost = it
-                    AudioEffectService.updateBassBoost(it)
+                    viewModel.applyEngineStrength(context, AudioEffectKind.BASS_BOOST, it)
                 },
                 onInteractionChange = onInteractionChange,
                 modifier = Modifier.weight(1f),
@@ -475,7 +479,7 @@ private fun AudioEngineTab(
                 enabled = masterEnabled,
                 onValueChange = {
                     virtualizer = it
-                    AudioEffectService.updateVirtualizer(it)
+                    viewModel.applyEngineStrength(context, AudioEffectKind.VIRTUALIZER, it)
                 },
                 onInteractionChange = onInteractionChange,
                 modifier = Modifier.weight(1f),
@@ -486,32 +490,37 @@ private fun AudioEngineTab(
             horizontalArrangement = Arrangement.spacedBy(MaxSpace.sm),
         ) {
             CyberRotaryKnob(
-                value = vocalClarity,
+                value = AudioClarityMapping.percentFor(eqBands.getOrElse(5) { 0 }),
                 range = 0..100,
                 title = stringResource(R.string.audio_knob_clarity_title),
                 unit = "%",
                 icon = Icons.Rounded.RecordVoiceOver,
                 enabled = masterEnabled,
-                onValueChange = {
-                    vocalClarity = it
-                    val gainDb = (it * 12 / 100).coerceIn(-15, 15)
-                    AudioEffectService.updateEqualizerBand(5, gainDb)
-                    eqBands = AudioEffectService.manualEqBands
+                onValueChange = { percent ->
+                    // **المقبض صار قراءةً للنطاق ٥ لا حالةً محليّة يتيمة** — كان يبدأ صفرًا في كل
+                    // فتح ولا يتبع سحب المنحنى. والرسم هنا لقيمة مشتقّة، والكتابة تمرّ بالـViewModel.
+                    val gainDb = AudioClarityMapping.dbFor(percent)
+                    val updated = eqBands.toMutableList()
+                    if (5 in updated.indices) {
+                        updated[5] = gainDb
+                        eqBands = updated
+                        activePreset = AudioSoundPreset.OFF
+                    }
+                    viewModel.applyEngineEqBand(context, 5, gainDb)
                 },
                 onInteractionChange = onInteractionChange,
                 modifier = Modifier.weight(1f),
             )
             CyberRotaryKnob(
-                value = (loudnessMb / 100).coerceIn(0, 30),
-                range = 0..30,
+                value = (loudnessMb / 100).coerceIn(0, loudnessMaxDb),
+                range = 0..loudnessMaxDb,
                 title = stringResource(R.string.audio_knob_loudness_title),
                 unit = "dB",
                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 enabled = masterEnabled,
                 onValueChange = {
-                    val mb = it * 100
-                    loudnessMb = mb
-                    AudioEffectService.updateLoudness(mb)
+                    loudnessMb = it * 100
+                    viewModel.applyEngineStrength(context, AudioEffectKind.LOUDNESS, it)
                 },
                 onInteractionChange = onInteractionChange,
                 modifier = Modifier.weight(1f),
