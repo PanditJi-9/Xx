@@ -29783,3 +29783,150 @@ design_tokens 0 · hardening_guard ✓ · provenance_guard (٤٨٧٢ ملفًّ�
 **٩. حكم CI.** **`45567614695` Control center APK = success** (١د٢٩ث: `Unit tests` ✓ · `Build debug APK` ✓ · رفع الأثر ✓) ⇒ الملف الجديد والوصل يُصرَّفان فعلًا. و**`45567614631` MaxManager** شُغّل أيضًا لأن `app/**` داخل `paths` في `build.yml` — أي أن تعديل مركز التحكّم وحده يكلّف بناء MaxManager كاملًا (~١٩ دقيقة)؛ يُسجَّل قياسًا لا شكوى. حكمه يُقرأ ويُلحق بهذه التكملة قبل التسليم.
 
 **١٠. حدّ يُقال:** الاهتزاز لا يُقاس إلا على جهاز (لا جهاز: `adb 192.168.1.10:39527` منقطع)، ونجاح CI يثبت الترجمة والاختبارات لا الإحساس الفعلي. وما لم يُؤخذ من السكربت أُعلن رفضه بسبب مقيس، لا أُهمل صامتًا.
+
+## تكملة ٣١٦ — إشعار لوحة الألعاب في الخمول: يزول عند الخمول ويبقى داخل اللعبة (2026-12-12)
+
+**أمر المالك (نصّه):** «لا داعي لظهور هذا الاشعار قم بازالته» — مع لقطة من Nekogram.
+
+**١. ما قِيس قبل التغيير.** قُرئت اللقطة بأداة المستودع `tools/read_image_text.py` (لا بالتخمين): النصّ
+المقروء `MaxManager Game Space side panel is active` و`Stop`، وهما `game_panel_notif_title` و
+`game_panel_notif_stop` في `manager/app/src/main/res/values/max_gaming_strings.xml`. فالهدف إشعار
+`GamePanelService` الأمامي (قناة `maxmanager_game_panel`، المعرّف 9023) في تطبيق `nd.max`، لا مركز
+التحكّم `app/`. وظهر في ستارة Nekogram بلا لعبة أمامية: إشعار خمول دائم.
+
+**٢. السبب الجذريّ.** `GameSessionPanel.panelServiceLifetime(enabledPackages)` كانت تُعيد `Continue`
+ما دامت لعبة واحدة مفعّلة، و`MaxManagerApplication` كانت تستدعي `GamePanelService.ensureRunning` عند
+كل قيام عملية. فالإشعار لا يزول إلّا بتعطيل آخر لعبة أو زرّ `Stop` — وهو عكس ما طلبه المالك.
+
+**٣. التغيير.** `PANEL_IDLE_STOP_GRACE_MS = 5_000L`، ودالة `panelServiceLifetime` صارت تقبل
+`gameInFront` و`canRearm` و`idleConfirmed`: لا ألعاب ⇒ `Stop`؛ لعبة متتبَّعة أمامية ⇒ `Continue`؛
+مفعّلة + ليست أمامية + `canRearm` + خمول مؤكَّد ⇒ `Stop`؛ وإلّا `Continue`. والعدّ لا يبدأ إلّا على
+`PanelSubject.Other` **مقروءة**؛ `Unknown` أو شاشة مطفأة ليست دليل خمول. و`canRearm` لا يكون صحيحًا
+إلّا بعد استطلاع مقدّمة عبر `ForegroundSource.SHELL` (الجذر).
+
+**٤. حارس إعادة التشغيل.** لا تُوقف الخدمة إلّا بعد `rearmerAlive()`: فحص رخيص
+`ModuleWatchman().companionLiveness()`، ثم `RootShellDaemonIo` إن كان الجذر ممنوحًا، بمخبأ ٦٠ ثانية.
+إن لم تُثبت حياة الرفيق تُكتب `EVENT=GAME_PANEL_IDLE_STOP_SKIPPED reason=rearmer-not-alive` وتبقى
+الخدمة (وإشعارها) لأن إيقافها بلا مُشغّل يعني لوحةً لا تعود عند فتح اللعبة.
+
+**٥. بدء التطبيق والـreconcile.** `MaxManagerApplication` لم تعد تشغّل الخدمة فورًا إن كان الرفيق
+حيًّا؛ تُزامن ملف الألعاب أوّلًا (`armedSyncOk`)، ثم تفحص حياة الرفيق، وتشغّل الخدمة فقط إن لم يكن
+حيًّا أو كانت العلامة وحدها مفعّلة. و`GamePanelService.reconcile` تفحص في خيط مستقلّ ولا تبدأ الخدمة
+إن كان الرفيق حيًّا. فلا إشعار عند فتح التطبيق بلا لعبة أمامية.
+
+**٦. ما بقي إشعاره — بصدق.** إشعار الخدمة الأمامية **داخل اللعبة يبقى**؛ أندرويد يفرض إشعارًا مرئيًّا
+لخدمة أمامية حقيقية، ولا مسار مدعوم لإخفائه. بقي `IMPORTANCE_MIN` وصامتًا، وفيه زرّ `Stop`. ولم
+يُستخدم `IMPORTANCE_NONE` ولا قناة محجوبة (تخفي الإشعار وتزيل زرّ الإيقاف وتخالف ADR-07).
+فالمكسب: إشعار **الخمول** يزول؛ وإشعار **اللعب** يبقى.
+
+**٧. البوابات والحكم.** `kt_balance` ٣٨٢٤ ملفًا/٠ · `code_health` نظيف (oversized 22، wildcards 26،
+inline_ui_copy 3، hardcoded 3، hw writes 0) · `i18n_coverage` 84+en/85/0 · `design_tokens` 245/300 ·
+`jni_symbols` 23 تصريحًا/0 ثنائيًا · `license_audit` نظيف · `git diff --check` نظيف. والدفع `58d1784c`
+على `main`، وMaxManager `48916484872` **نجح** في 20m42s، وpages `48916483800` نجح.
+
+**٨. الحدود.** لا جذر أو رفيق ميت/مجهول ⇒ تبقى الخدمة وإشعارها (بلا مسار إعادة تشغيل). ومخبأ الحياة
+٦٠ ثانية: موت الرفيق خلاله بعد إيقاف يترك اللوحة بلا مُشغّل حتى فتح اللعبة. وفشل كتابة ملف الألعاب في
+`GameLobbyScreen.setPanel` (الـreconcile يسبق `SidePanelArmedStore.sync`) يُعرض `panelArmFailed`؛
+والخدمة ليست قائمة، فاللعبة لا تحصل على لوحة حتى يُصلح الملف. ولا جهاز في هذه البيئة: سلوك اللمس
+واختفاء الإشعار الفعليّ **غير مُتحقَّقين** هنا.
+
+## تكملة ٣١٧ — لغة لكل تطبيق (Android 13+): أمر النظام عبر الجذر/Shizuku مع قراءة مرتجعة (2026-12-12)
+
+**أمر المالك:** «الافضل» — بعد عرض قائمة مراجع متسامحة الترخيص، وأفضلها ملاءمةً لغة لكل تطبيق.
+
+**١. النظير القائم أوّلًا.** لم يُبنَ نظام ثانٍ: `AppLanguage` و`LanguagePickerSheet` موجودان
+للغتنا، فأُعيد استخدام المنتقي نفسه، وأُضيف نواة صغيرة للأمر. لا `localeConfig` مطلوب منّا ولا
+تكرار لآلة اللغة القائمة.
+
+**٢. المنفّذ.** `core/locale/PerAppLocaleCommand.kt`: `MIN_API=33`، تحقّق صارم من اسم الحزمة والوسم
+(حارس حقن أوامر)، وبناء:
+`cmd locale get-app-locales <pkg> --user current` و
+`cmd locale set-app-locales <pkg> --user current [--locales <tag>]`.
+حذف `--locales` يعني قائمة فارغة = لغة النظام (مقروء من `LocaleManagerShellCommand` في AOSP).
+و`parseLocalesStrict` يميّز `[]` (لغة النظام) عن نصّ خطأ ⇒ `null`؛ فلا يُقرأ `Error:` كأنه لغة.
+
+**٣. الحالة لا تُخمَّن.** `PerAppLocaleViewModel`: `Unavailable` (لا جذر/Shizuku)، `ReadFailed`،
+`WriteFailed`، `ReadBackFailed`، `Invalid`. كل كتابة يتبعها `get`؛ وما يُعرض هو ما أرجعه النظام،
+لا «تمّ» بلا قراءة (ADR-07). التنفيذ عبر `PrivilegedShell.exec` وحده (الجذر أو Shizuku)، لا أمر خام
+من الواجهة.
+
+**٤. الواجهة.** صفّ «لغة التطبيق» في `AppSettingsScreen` بعد الترويسة، يعرض لغة النظام أو اللغة
+الحالية، ويفتح `LanguagePickerSheet`. معطّل بسبب صادق تحت API 33 أو بلا امتياز. واللغة الحالية تُقرأ
+عند الدخول، لا من مخبأ محليّ.
+
+**٥. النصوص.** ملفّان جديدان فقط `values/per_app_language_strings.xml` و`values-ar/...` (٨ مفاتيح
+لكلٍّ) لتفادي ملفّات النصوص المشتركة المشغولة، وبالإنجليزية والعربية فقط (§0.2).
+
+**٦. الاختبار.** `PerAppLocaleCommandTest` (144 سطرًا): أوامر get/set حرفية، إعادة الضبط بحذف
+`--locales`، حزم ووسوم غير صالحة، `com.example` صالحة، قراءة `[]` و`[en-US, ar]`، وتمييز الخطأ عن
+`[]`، وحدود 32/33/36.
+
+**٧. البوابات والحكم.** البوابات الخفيفة كلها خضراء، والدفع `e91e4f5e` (ستة ملفات، +475/−1) على
+`main`. MaxManager `48921117247` أعيد تشغيله بعد فشل المحاولة الأولى في جلب إضافة Hilt (شبكة/مستودع،
+لا كود) — **نجح في المحاولة الثانية خلال 18m05s بعد أن سقطت المحاولة الأولى في جلب إضافة Hilt (شبكة/مستودع، لا كود)**. وpages `48921116156` نجح. ولا حكم ترجمة يُدّعى قبل قراءة التشغيل.
+
+**٨. الحدود والترخيص.** بلا جهاز: أمر `cmd locale` الفعليّ، واستجابة التطبيق الهدف (خاصة بلا
+`localeConfig`)، وHyperOS — **غير مُتحقَّقة**. مخرجات OEM قد تختلف؛ والمحلّل دفاعيّ. ولم يُنقل كود من
+Applingo أو غيره، فلا صفّ في `THIRD_PARTY_NOTICES` ولا `Credits`؛ الفكرة وحدها، والرخصة تُقرأ قبل أي
+نقل لاحق (AGENTS §0.4).
+
+## تكملة ٣١٨ — شاشة «الإعدادات المخفية»: كتالوج مُتحقَّق، لا تخمين مكوّنات (2026-12-12)
+
+**أمر المالك (نصّه):** «1» — اختيار الشاشة الجديدة المرئية في Control بعد سؤال الموضع.
+
+**١. ما وُجد قبل البناء (§0.5).** `ActivityLauncher` قائم لكنه مخفي بأمر سابق (`hidden = true`،
+`e15fc45d`)، ويعدّد الأنشطة المعلنة لكل حزمة عبر `ActivityIndex.activitiesFor`. فلم يُبنَ محرّك
+إطلاق ثانٍ: الشاشة الجديدة تستخدم `ActivityLauncher.launch` و`launchAsRoot` نفسيهما، و`ActivityLauncher`
+بقي مخفيًّا. ولا كتابة sysfs من `ui/**`.
+
+**٢. الكتالوج والاكتشاف.** `core/hidden/HiddenSettingsCatalog.kt`: ١١ مفتاحًا (RadioInfo،
+TestingSettings، NotificationHistory، RunningServices، MemorySettings، DemoMode، NightDisplay،
+NotificationStation، UsageAccess، PremiumSms، EngineerMode) بأزواج حزم/أنماط معروفة، و
+`HiddenSettingRisk` (Standard/Advanced). و`HiddenSettingsDiscovery.discover` لا يخمّن مكوّنًا كاملًا:
+يأخذ الأنشطة **المثبّتة فعلًا**، ويطابق الاسم بالاحتواء غير الحسّاس لحالة الأحرف، ويرتّب بأولوية
+الحزمة في الكتالوج ثم الاسم، ويسقط المكرّر بين المواصفات. دالّة خالصة بلا أندرويد ⇒ تُختبر على JVM.
+
+**٣. التحقق قبل العرض.** `HiddenSettingsRepository.load`: يقرأ الأنشطة عبر `ActivityIndex`، ثم
+`getActivityInfo` لكل مطابقة داخل `runCatching`؛ تُسقط غير الموجودة وغير المفعّلة؛ والصفّ يحمل
+`exported/enabled` الحقيقيين. لا صفّ وهميّ ولا «مدعوم» بلا نشاط قائم.
+
+**٤. الإطلاق الصادق.** `HiddenSettingsViewModel.launch`: `launch` المباشر، وإن رجع `NEEDS_ROOT`
+والجذر ممنوح `launchAsRoot`؛ ثم `STARTED/NEEDS_ROOT/REFUSED/NOT_FOUND` إلى Snackbar. وأُصلح
+`launchAsRoot` في `ActivityIndex.kt`: `am` قد يخرج 0 ويطبع `Error type 3`، فصار يفحص stdout/stderr
+ويرفض أي `error/exception/permission denial/does not exist` — فلا «فُتحت» كاذبة.
+
+**٥. الواجهة والنصوص.** `HiddenSettingsScreen`: `MaxListScreen` + صفّ تحذير (`MaxTone.Caution`) +
+مجموعة صفوف، وشارة «متقدّم» و«غير مُصدَّرة · تحتاج الجذر»، وحالة Loading/Empty، وتحديث. ٣٦ مفتاحًا
+في **ملفّين جديدين** `values/hidden_settings_strings.xml` و`values-ar/...` (إنجليزي/عربي فقط، §0.2)
+لتفادي ملفّات النصوص المشغولة. والوجهة `HiddenSettings` مرئية في Control/Tools، و`ActivityLauncher`
+بقي مخفيًّا؛ وأُضيفت حزم `<queries>` اللازمة.
+
+**٦. الاختبار.** `HiddenSettingsCatalogTest` (١٣ حالة): تفرّد المفاتيح، سلامة المواصفات، مطابقة
+RadioInfo، تجاهل حزمة/نشاط غريب، تجاهل النمط في الحزمة الخطأ، عدم حساسية الحالة، أولوية الحزمة،
+ترتيب الكتالوج، إسقاط المكرّر، المجموعة الفارغة، وEngineerMode لـOPPO.
+
+**٧. البوابات والحكم.** بوابات الكود الخفيفة التي شُغّلت كانت خضراء: `kt_balance` **٣٨٤٢ ملفًا · عوائق ٠** ·
+`code_health` **صحّة نظيفة** (oversized 22، wildcards 26، inline 3، hardcoded 3، hw writes 0) ·
+`i18n_coverage` **٨٤+en · ٨٥ · عوائق ٠** · `design_tokens` **٢٤٥/٣٠٠** · `jni_symbols` **٢٣/٠** ·
+`license_audit` نظيف · `git diff --check` نظيف. والدفع `be305f8c` (١٤ ملفًا، +815/−2) على `main`. ثم أمسك CI عطبًا حقيقيًّا: بوابة
+`readme_assets` تقيس الشاشات من `data object … : MaxDestination`، فارتفع المقيس ٦٩→٧٠ بينما
+الصفحتان واللافتتان ما زالتا تقولان ٦٩ ⇒ ٦ عوائق في التشغيل `48927895408`. أُصلح العدد في `README.md`
+و`README.ar.md` و`banner-dark/light.svg` و`stats/stats-ar.svg` (`3920bde1`). ثم أمسك التشغيل `48928651237`
+عطبًا ثانيًا من النوع نفسه: `store_thumbnails` يعلن ٦٩ صورة بينما المقيس ٧٠، و`docs/store/listing.md`
+يخالف مخرج العقد؛ فأُعيد توليد `docs/store/spec.json` و`manifest.json` و`listing.md` من دوال البوابة نفسها
+(`2156c609`)، وتحقّقت البوابتان محليًّا (`readme_assets` و`store_thumbnails` خروج 0). وأمسك التشغيل
+`48930858667` الطبقة الثالثة: التصريف نجح، ثم سقط اختباران بنيويّان — `ScreenFinderTest` لأن الوجهة
+المرئية الجديدة بلا كلمة قصد، و`DestinationDoorTest` لأن لقطة M1 تقول ٦٩ وجهة و٢٥ تحت Control.
+فأُضيفت كلمات القصد في `ScreenFinderModel.kt` وحُدّثت اللقطة إلى ٧٠/٢٦ مع تعليق يسمّي الأمر
+(`7297f101`)، ثم سقط `48934384086` قبل التصريف أصلًا: Gradle لم يستطع تنزيل إضافة Hilt `2.59.2`
+في محاولتيه (`could not resolve plugin artifact` — عطل شبكة عابر، لا عطب شيفرة)، فأُعيد الإطلاق
+`48935538604` — **نجح في ١٦د٤٨ث (`Tests + assemble + package` ✓ — ومنه الاختباران الذين سقطا في المحاولة السابقة)**، بعد أن نجح
+`MaxManager docs` `48930855421` وpages `48930853998` على الدفعة السابقة.
+والدرس: إضافة وجهة مرئية تمسّ أربعة عقود معًا — عدد README، وبنية المتجر، وكلمات قصد البحث، ولقطة
+الأبواب في الاختبارات؛ والبوابتان الخفيفتان تريان الأولين فقط، والاختباران البنيويّان لا يعملان إلا بمُصرِّف.
+
+**٨. الحدود.** بلا جهاز: وجود كل نشاط على الروم الفعليّ، وسلوك الشاشات نفسها، واللمس/RTL —
+**غير مُتحقَّقة**؛ القائمة تعرض ما يعلنه `PackageManager` فقط. وغير المُصدَّرة تحتاج جذرًا؛ وما رفضه
+النظام يُعرض رفضًا. ولم يُنقل كود من أي مرجع، والفكرة وحدها؛ ولا صفّ Credits/THIRD_PARTY_NOTICES.
+وتصحيح جدول التراخيص (ActivityManager Apache-2.0، SystemUITunerRedesign بلا LICENSE، ActivityLauncher
+Apache-2.0 لا GPL، AppManager/Inure GPL ⛔) مسجّل هنا ولا يغيّر شيئًا لأن لا كود نُقل.
