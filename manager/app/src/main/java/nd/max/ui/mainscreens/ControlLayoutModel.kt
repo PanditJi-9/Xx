@@ -83,6 +83,8 @@ val ControlToolDestinations: List<MaxDestination> = listOf(
     MaxDestination.ClipAlbum,
     MaxDestination.DynamicIsland,
     MaxDestination.SetEdit,
+    // الإعدادات المخفية: شاشات نظام مُتحقَّق منها، لا مستعرض أنشطة مفتوح (الأخير مخفيّ).
+    MaxDestination.HiddenSettings,
     // أدوات التشخيص بقيّة: شاشة التشخيص حُذفت بأمر المالك، فبقيت أدواتها هنا.
     MaxDestination.DeviceLab,
     MaxDestination.ManifestInspector,
@@ -194,6 +196,7 @@ private val ControlToolBands: List<Pair<Int, List<MaxDestination>>> = listOf(
     R.string.control_tools_system to listOf(
         MaxDestination.DeviceLab,
         MaxDestination.ManifestInspector,
+        MaxDestination.HiddenSettings,
         // مراقب المهام بأمر المالك (٢٠٢٦-١١-١٧): «انقل مراقب المهام الي شاشة التحكم وضعها في
         // قسم الادوات» — فهو أداة نظام تقرأ العمليات وتقتلها، لا سطحًا حيًّا ولا شاشة ذاكرة.
         MaxDestination.ProcessManager,

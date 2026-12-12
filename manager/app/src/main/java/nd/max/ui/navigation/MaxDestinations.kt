@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import nd.max.R
@@ -474,6 +475,13 @@ sealed class MaxDestination(
     data object ActivityLauncher : MaxDestination("activitylauncher", R.string.max_title_activity_launcher, Icons.AutoMirrored.Rounded.Launch, Control, MaxRisk.Advanced, hidden = true)
 
     /**
+     * الإعدادات المخفية — شاشة مرئية في Control بأمر المالك (2026-12-12)، مع بقاء
+     * [ActivityLauncher] مخفيًّا. الفرق مقصود: هذه قائمة **مُتحقَّق منها** لشاشات نظام
+     * معروفة، لا مستعرض أنشطة مفتوح.
+     */
+    data object HiddenSettings : MaxDestination("hidden_settings", R.string.hidden_settings_title, Icons.Rounded.VisibilityOff, Control, MaxRisk.Advanced)
+
+    /**
      * `GAP-09` — مدير الملفات بالجذر. أداة متقدّمة لا تفضيل: كل عملية تكتب على القرص
      * خارج نطاق إعداداتنا. **ونُقل إلى `StorageHub` بأمر المالك** (تكملة ٨٥): مدير الملفات
      * شأنه شأن التخزين، ووجهته من السجلّ تتبع أبيها فلا قائمة ثانية تصطفّ بيد.
@@ -517,7 +525,7 @@ sealed class MaxDestination(
                 ProcessManager, DebloatFreeze, AppSettings, GameLobby, EmulatorHub,
                 ColorPalette, ColorScheme, DeviceLab, ManifestInspector, NetworkScanner, UsageStats, BatteryHistory, License, Logs, ConfigBackup, CommunityStats, Plugins, MaxBackup, Permissions, About,
                 Privilege,
-                SetEdit, ActivityLauncher, FileManager,
+                SetEdit, HiddenSettings, ActivityLauncher, FileManager,
             )
         }
 

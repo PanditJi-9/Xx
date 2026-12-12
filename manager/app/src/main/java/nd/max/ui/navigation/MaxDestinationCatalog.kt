@@ -105,6 +105,7 @@ fun maxDestinationRole(destination: MaxDestination): Int = when (destination) {
     MaxDestination.ColorScheme -> R.string.max_role_color_scheme
     MaxDestination.SetEdit -> R.string.max_role_setedit
     MaxDestination.ActivityLauncher -> R.string.max_role_activity_launcher
+    MaxDestination.HiddenSettings -> R.string.max_role_hidden_settings
     MaxDestination.MaxBackup -> R.string.max_role_max_backup
     MaxDestination.Permissions -> R.string.max_role_permissions
     MaxDestination.FileManager -> R.string.max_role_file_manager

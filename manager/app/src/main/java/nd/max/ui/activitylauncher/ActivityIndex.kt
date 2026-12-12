@@ -187,13 +187,26 @@ object ActivityLauncher {
      * uid 0, which bypasses the export check the same way the platform's own
      * `adb shell am` does.
      *
+     * `am` can exit 0 while printing `Error type 3` (activity does not exist),
+     * so the exit code alone is not proof of a start. The output is checked for
+     * the failure markers the tool itself emits; a refusal is better than a
+     * false "Opened" in the hidden-settings screen.
+     *
      * `$` is not escaped here on purpose: the command is passed to `sh -c` as
      * one argument through libsu, and `am` takes the component verbatim.
      */
     fun launchAsRoot(packageName: String, activityName: String): Boolean {
         val component = "$packageName/$activityName"
         return runCatching {
-            nd.max.core.privilege.RootCommands.cmd("am start -n $component").exec().isSuccess
+            val result = nd.max.core.privilege.RootCommands.cmd("am start -n $component").exec()
+            if (!result.isSuccess) return@runCatching false
+            (result.out + result.err).none { line ->
+                val lower = line.lowercase()
+                lower.contains("error") ||
+                    lower.contains("exception") ||
+                    lower.contains("permission denial") ||
+                    lower.contains("does not exist")
+            }
         }.getOrDefault(false)
     }
 }

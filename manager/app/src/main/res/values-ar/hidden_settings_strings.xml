@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hidden_settings_title">الإعدادات المخفية</string>
+    <string name="hidden_settings_subtitle">شاشات نظام يعلنها هذا الروم ولا يعرضها في الإعدادات.</string>
+    <string name="hidden_settings_warning_title">افتح بحذر</string>
+    <string name="hidden_settings_warning_detail">هذه شاشات النظام نفسها. بعضها يغيّر سلوك الراديو أو الشبكة أو العرض. MaxManager لا يكتب أي قيمة.</string>
+    <string name="hidden_settings_loading">جارٍ قراءة شاشات النظام المثبّتة…</string>
+    <string name="hidden_settings_empty">لم تُوجد إعدادات مخفية على هذا الروم.</string>
+    <string name="hidden_settings_advanced">متقدّم</string>
+    <string name="hidden_settings_needs_root">غير مُصدَّرة · تحتاج الجذر</string>
+    <string name="hidden_settings_started">فُتحت.</string>
+    <string name="hidden_settings_needs_root_outcome">هذه الشاشة غير مُصدَّرة والجذر غير متاح.</string>
+    <string name="hidden_settings_refused">رفض النظام فتح هذه الشاشة.</string>
+    <string name="hidden_settings_not_found">هذه الشاشة غير موجودة على هذا الجهاز.</string>
+    <string name="hidden_settings_refresh">تحديث</string>
+
+    <string name="hidden_settings_radio_info">معلومات الراديو</string>
+    <string name="hidden_settings_radio_info_detail">تشخيص الراديو ونوع الشبكة والإشارة.</string>
+    <string name="hidden_settings_testing">إعدادات الاختبار</string>
+    <string name="hidden_settings_testing_detail">شاشات اختبار أندرويد.</string>
+    <string name="hidden_settings_notification_history">سجلّ الإشعارات</string>
+    <string name="hidden_settings_notification_history_detail">الإشعارات التي احتفظ بها النظام.</string>
+    <string name="hidden_settings_running_services">الخدمات العاملة</string>
+    <string name="hidden_settings_running_services_detail">العمليات والخدمات العاملة الآن.</string>
+    <string name="hidden_settings_memory">إعدادات الذاكرة</string>
+    <string name="hidden_settings_memory_detail">استهلاك الذاكرة حسب التطبيق والنظام.</string>
+    <string name="hidden_settings_demo_mode">وضع العرض التوضيحي</string>
+    <string name="hidden_settings_demo_mode_detail">عناصر تحكّم شريط الحالة وواجهة النظام التجريبية.</string>
+    <string name="hidden_settings_night_display">العرض الليلي</string>
+    <string name="hidden_settings_night_display_detail">معايرة العرض الليلي.</string>
+    <string name="hidden_settings_notification_station">محطة الإشعارات</string>
+    <string name="hidden_settings_notification_station_detail">سجلّ الإشعارات الأخير.</string>
+    <string name="hidden_settings_usage_access">الوصول إلى الاستخدام</string>
+    <string name="hidden_settings_usage_access_detail">التطبيقات المسموح لها بقراءة الاستخدام.</string>
+    <string name="hidden_settings_premium_sms">الوصول إلى SMS المميّزة</string>
+    <string name="hidden_settings_premium_sms_detail">التطبيقات المسموح لها بإرسال SMS المميّزة.</string>
+    <string name="hidden_settings_engineer_mode">وضع المهندس</string>
+    <string name="hidden_settings_engineer_mode_detail">شاشات اختبار العتاد الخاصة بالشركة المصنّعة.</string>
+
+    <string name="max_role_hidden_settings">افتح شاشات نظام لا يعرضها الإعدادات.</string>
+</resources>

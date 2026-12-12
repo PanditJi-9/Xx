@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hidden_settings_title">Hidden settings</string>
+    <string name="hidden_settings_subtitle">System screens this ROM declares but does not list in Settings.</string>
+    <string name="hidden_settings_warning_title">Open with care</string>
+    <string name="hidden_settings_warning_detail">These are the system screens themselves. Some change radio, network or display behavior. MaxManager writes no value.</string>
+    <string name="hidden_settings_loading">Reading installed system screens…</string>
+    <string name="hidden_settings_empty">No hidden settings were found on this ROM.</string>
+    <string name="hidden_settings_advanced">Advanced</string>
+    <string name="hidden_settings_needs_root">Not exported · needs root</string>
+    <string name="hidden_settings_started">Opened.</string>
+    <string name="hidden_settings_needs_root_outcome">This screen is not exported and root is not available.</string>
+    <string name="hidden_settings_refused">The system refused to open this screen.</string>
+    <string name="hidden_settings_not_found">This screen is not present on this device.</string>
+    <string name="hidden_settings_refresh">Refresh</string>
+
+    <string name="hidden_settings_radio_info">Radio info</string>
+    <string name="hidden_settings_radio_info_detail">Radio, network type and signal diagnostics.</string>
+    <string name="hidden_settings_testing">Testing settings</string>
+    <string name="hidden_settings_testing_detail">Android test screens.</string>
+    <string name="hidden_settings_notification_history">Notification history</string>
+    <string name="hidden_settings_notification_history_detail">Notifications the system kept.</string>
+    <string name="hidden_settings_running_services">Running services</string>
+    <string name="hidden_settings_running_services_detail">Processes and services running now.</string>
+    <string name="hidden_settings_memory">Memory settings</string>
+    <string name="hidden_settings_memory_detail">Memory use by apps and system.</string>
+    <string name="hidden_settings_demo_mode">Demo mode</string>
+    <string name="hidden_settings_demo_mode_detail">Status-bar and System UI demo controls.</string>
+    <string name="hidden_settings_night_display">Night display</string>
+    <string name="hidden_settings_night_display_detail">Night display calibration.</string>
+    <string name="hidden_settings_notification_station">Notification station</string>
+    <string name="hidden_settings_notification_station_detail">Recent notification log.</string>
+    <string name="hidden_settings_usage_access">Usage access</string>
+    <string name="hidden_settings_usage_access_detail">Apps allowed to read usage.</string>
+    <string name="hidden_settings_premium_sms">Premium SMS access</string>
+    <string name="hidden_settings_premium_sms_detail">Apps allowed to send premium SMS.</string>
+    <string name="hidden_settings_engineer_mode">Engineering mode</string>
+    <string name="hidden_settings_engineer_mode_detail">OEM hardware test screens.</string>
+
+    <string name="max_role_hidden_settings">Open system screens that Settings does not list.</string>
+</resources>

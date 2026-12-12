@@ -24,6 +24,7 @@ import androidx.navigation.compose.composable as navComposable
 import androidx.navigation.navArgument
 import nd.max.core.remote.RemoteFlags
 import nd.max.ui.activitylauncher.ActivityLauncherScreen
+import nd.max.ui.hidden.HiddenSettingsScreen
 import nd.max.ui.license.FeatureGate
 import nd.max.ui.license.LicenseScreen
 import nd.max.ui.license.MaxAiIntroScreen
@@ -169,6 +170,7 @@ fun NavGraphBuilder.maxNavGraph(navController: NavHostController) {
     // Control → Tools — advanced tools, gated by risk where they can wedge the device.
     composable(MaxDestination.SetEdit.route) { SetEditScreen(navController) }
     composable(MaxDestination.ActivityLauncher.route) { ActivityLauncherScreen(navController) }
+    composable(MaxDestination.HiddenSettings.route) { HiddenSettingsScreen(navController) }
     composable(MaxDestination.FileManager.route) { FileManagerScreen() }
 }
 
