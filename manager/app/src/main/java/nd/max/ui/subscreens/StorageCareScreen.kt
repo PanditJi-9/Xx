@@ -56,7 +56,7 @@ import nd.max.ui.design.MaxSegmented
 import nd.max.ui.navigation.MaxDestination
 import nd.max.ui.navigation.MaxNavActions
 import nd.max.ui.navigation.openAppSettings
-import nd.max.ui.util.AppStorageFilter
+import nd.max.ui.util.StorageAppFilter
 import nd.max.ui.util.AppStorageReader
 import nd.max.ui.util.StorageAppSort
 import nd.max.ui.util.StorageCareCategory
@@ -98,7 +98,7 @@ fun StorageCareScreen(
 
     val appSort = StorageAppSort.entries.firstOrNull { it.key == sortKey } ?: StorageAppSort.Total
     val visibleApps = remember(state.apps, appQuery, appSort, hideSystem, onlyWithCache) {
-        AppStorageFilter.apply(
+        StorageAppFilter.apply(
             apps = state.apps,
             query = appQuery,
             sort = appSort,

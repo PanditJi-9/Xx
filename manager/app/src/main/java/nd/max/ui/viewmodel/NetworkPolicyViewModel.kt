@@ -59,6 +59,9 @@ class NetworkPolicyViewModel @Inject constructor(
     var mtuBusy by mutableStateOf(false); private set
     var mtuFailed by mutableStateOf(false); private set
 
+    /** قائمة MTU الشائعة؛ الثابت في المحرّك والـcompanion، والنسخة توفّرها للشاشة. */
+    val mtuPresets: List<Int> get() = Companion.mtuPresets
+
     fun loadState() {
         viewModelScope.launch(Dispatchers.IO) {
             privateDnsFailed = false
