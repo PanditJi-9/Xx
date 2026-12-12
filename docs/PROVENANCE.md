@@ -10,12 +10,12 @@
 
 | المقياس | العدد |
 | --- | --- |
-| ملفات متعقّبة | 6106 |
+| ملفات متعقّبة | 6109 |
 | ملفات مشتقّة من GPL | **0** |
 | منها داخل مسار الإصدار | **0** |
 | ملفات مجهولة الترخيص | 0 |
-| ملفات مملوكة (MaxManager) | 5498 |
-| ملفات برخصة طرف ثالث حُرّة | 608 |
+| ملفات مملوكة (MaxManager) | 5499 |
+| ملفات برخصة طرف ثالث حُرّة | 610 |
 | تبعيات Gradle | 41 |
 | صناديق Cargo | 121 |
 | ثغرات ABI | 0 |
@@ -48,7 +48,7 @@
 
 ## ج) ملفات بلا أصل خارجي مُعلَن
 
-العدد: **4700** ملفًا (موارد، أيقونات، خطوط، بيانات، ومصادر بترويسة ملكية داخلية بلا ذكر أصل خارجي). وتفصيلها الكامل في `build/license-report.json`.
+العدد: **4701** ملفًا (موارد، أيقونات، خطوط، بيانات، ومصادر بترويسة ملكية داخلية بلا ذكر أصل خارجي). وتفصيلها الكامل في `build/license-report.json`.
 
 ## د) التبعيات الخارجية
 
@@ -521,6 +521,7 @@
 | `manager/app/src/main/java/nd/max/core/audio/AudioSystemEffectsModel.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/audio/AudioSystemModuleModel.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/audio/AudioSystemVerdict.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/main/java/nd/max/core/audio/AutoEqProfile.kt` | DolbyUI (Lunaris AOSP) | Apache-2.0 | APACHE_DERIVED | REWRITE_FOR_IDENTITY |
 | `manager/app/src/main/java/nd/max/core/audio/DolbyDapProtocol.kt` | DolbyUI (Lunaris AOSP) | Apache-2.0 | APACHE_DERIVED | REWRITE_FOR_IDENTITY |
 | `manager/app/src/main/java/nd/max/core/audio/MaxFxControlBackend.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/audio/MaxFxModel.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
@@ -1259,6 +1260,7 @@
 | `manager/app/src/main/java/nd/max/ui/subscreens/UsageStatsScreen.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/ui/subscreens/VmTuningSection.kt` | MaxManager contributors | Apache-2.0 | APACHE_HEADER_RETAINED | REVIEW |
 | `manager/app/src/main/java/nd/max/ui/subscreens/ZramManagerScreen.kt` | Zexshia | Apache-2.0 | APACHE_HEADER_RETAINED | REVIEW |
+| `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioAutoEqSection.kt` | DolbyUI (Lunaris AOSP) | Apache-2.0 | APACHE_DERIVED | REWRITE_FOR_IDENTITY |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioBackendSection.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioCapabilitySection.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioEngineSections.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
@@ -1552,6 +1554,7 @@
 | `manager/app/src/test/java/nd/max/core/audio/AudioSystemEffectsModelTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/audio/AudioSystemModuleModelTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/audio/AudioSystemVerdictTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/test/java/nd/max/core/audio/AutoEqProfileTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/audio/DolbyDapProtocolTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/audio/MaxFxModelTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/audio/VendorAudioModelTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |

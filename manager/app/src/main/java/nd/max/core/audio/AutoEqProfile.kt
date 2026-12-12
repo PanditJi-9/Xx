@@ -5,11 +5,10 @@
  */
 /*
  * ───────────────────────── Attribution (Apache-2.0) ─────────────────────────
- * The AutoEq profile shape read here (a `GraphicEQ:` point list plus an optional `Preamp:`
- * line) follows the **LunarisDolby** implementation —
- * `project-sm7435/packages_apps_LunarisDolby` (branch `16.2`), whose files carry
- * `SPDX-License-Identifier: Apache-2.0` in their own headers. The parser and the band mapping
- * below are written for this project's measured band model; no source file is copied verbatim.
+ * The AutoEq profile shape (a `GraphicEQ:` point list plus an optional `Preamp:` line) is
+ * adapted from the **LunarisDolby** implementation — `project-sm7435/packages_apps_LunarisDolby`
+ * (branch `16.2`), licensed **Apache-2.0** as stated in its own file headers. This is a rework,
+ * not a copy: the parser and the band mapping are written for this project's measured model.
  * The credit is recorded in `THIRD_PARTY_NOTICES.md` and `README.md` → Credits.
  *
  * ولماذا هنا لا في الشاشة: التحليل والتحويل **صافيان بلا أندرويد**، فيُقاسان باختبار JVM

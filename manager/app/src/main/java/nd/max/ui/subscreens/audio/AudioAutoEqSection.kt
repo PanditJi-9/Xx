@@ -13,9 +13,9 @@
  * ولا «نجاح» يُعرض قبل نتيجة المعاملة (ADR-07).
  *
  * ───────────────────────── Attribution (Apache-2.0) ─────────────────────────
- * AutoEq profile shape (GraphicEQ points + Preamp) follows the **LunarisDolby** implementation —
- * `project-sm7435/packages_apps_LunarisDolby`, branch `16.2`, Apache-2.0 headers. See
- * `THIRD_PARTY_NOTICES.md` and `README.md` → Credits.
+ * The AutoEq profile shape (GraphicEQ points + Preamp) is adapted from **LunarisDolby** —
+ * `project-sm7435/packages_apps_LunarisDolby`, branch `16.2`, licensed **Apache-2.0** in its own
+ * file headers. See `THIRD_PARTY_NOTICES.md` and `README.md` → Credits.
  */
 package nd.max.ui.subscreens.audio
 
