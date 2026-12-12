@@ -56,8 +56,18 @@ object NetworkPolicyEngine {
     private const val PRIVATE_DNS_SPECIFIER = "private_dns_specifier"
     private const val WIFI_SCAN_ALWAYS = "wifi_scan_always_enabled"
     private const val INTERFACE_PATTERN = "^[A-Za-z0-9_.:-]+$"
-    /** اسم مضيف DoT فقط؛ يمنع المسافات ومحارف الصدفة من الوصول إلى مسار الجذر. */
-    private const val HOST_PATTERN = "^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$"
+    /**
+     * اسم مضيف DoT فقط؛ يمنع المسافات ومحارف الصدفة من الوصول إلى مسار الجذر.
+     *
+     * وكل لِيسانة تُقاس وحدها: تبدأ وتنتهي بحرف أو رقم، والشرطة داخلية فقط. وكان النمط يقبل
+     * `bad-.example` لأن الشرطة كانت مباحة في أي موضع — وهو اسم لا تحلّه المنصّة، فالرفض قبلها
+     * أوضح من كتابةٍ ترتدّ.
+     */
+    private const val HOST_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    private const val HOST_PATTERN = "^(?:$HOST_LABEL\\.)*$HOST_LABEL\$"
+
+    /** أقصى طول لاسم مضيف كامل (RFC 1035) — يُقاس مع النمط فلا يُقبل نصّ أطول. */
+    private const val HOST_MAX_LENGTH = 253
 
     /** مزوّدون حقيقيون لـDNS-over-TLS؛ الأسماء تجارية ولا تُترجم. */
     val providers = listOf(
@@ -99,7 +109,8 @@ object NetworkPolicyEngine {
      * يكتب الوضع واسم المضيف ثم يقرأهما. و`off`/`opportunistic` يحاولان تفريغ
      * اسم المضيف، لكن الفشل في التفريغ وحده لا يُسقط نجاح الوضع لأن المنصّة تتجاهله.
      */
-    fun isValidPrivateDnsHost(host: String): Boolean = Regex(HOST_PATTERN).matches(host)
+    fun isValidPrivateDnsHost(host: String): Boolean =
+        host.length in 1..HOST_MAX_LENGTH && Regex(HOST_PATTERN).matches(host)
 
     fun setPrivateDns(mode: String, specifier: String): Boolean {
         if (mode !in setOf(MODE_OFF, MODE_OPPORTUNISTIC, MODE_HOSTNAME)) return false

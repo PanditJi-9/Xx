@@ -2556,6 +2556,11 @@
       "reason": "READ_ONLY_PROBE"
     },
     {
+      "path": "/sys/class/misc/mali0/device/devfreq",
+      "reason": "READ_ONLY_PROBE",
+      "note": "مجلّد مرآة devfreq لـMali على Samsung: يُعدَّد ثم تُقرأ عُقده؛ المجلّد نفسه ليس عقدة تحكّم"
+    },
+    {
       "path": "/sys/class/power_supply/battery/capacity",
       "reason": "READ_ONLY_PROBE",
       "note": "يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة"
@@ -2602,6 +2607,11 @@
       "path": "/sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq",
       "reason": "READ_ONLY_PROBE",
       "note": "يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة"
+    },
+    {
+      "path": "/sys/kernel/gpu",
+      "reason": "READ_ONLY_PROBE",
+      "note": "قاعدة مسارات ساعة GPU على Samsung: يُختبر وجودها وتُبنى منها العقد؛ المجلّد نفسه لا يُقرأ ولا يُكتب"
     },
     {
       "path": "/sys/kernel/gpu/gpu_max_clock",
