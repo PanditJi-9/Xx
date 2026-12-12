@@ -2,6 +2,7 @@
 package nd.max.core.gamespace
 
 import nd.max.core.platform.ForegroundAppResolver
+import nd.max.core.platform.HudField
 
 /**
  * لوحة الألعاب الجانبية — **القواعد وحدها، بلا أندرويد وبلا Compose**.
@@ -441,6 +442,35 @@ fun panelStep(
         )
     )
 }
+
+/**
+ * حقول القارئ الواحد (`HudSampler`) بحسب ما يُرسم من اللوحة **فعلًا**.
+ *
+ * ### العطب المقيس الذي وُلدت منه
+ *
+ * كان القارئ يبدأ بكل الحقول (`HudField.entries.toSet()`) في كل مرة، ويبقى كذلك في وضع
+ * **المقبض المطويّ** أيضًا — لأن `samplerWanted` صحيح ما دامت اللوحة غير مخفيّة. والمستهلك
+ * الوحيد في ذلك الوضع هو توهّج المقبض عند الحرارة (`reading?.heat` في `GamePanelSurface`).
+ * فكانت اللعبة تُقاس كل ثانية بقراءات لا يقرأها أحد: إطارات وتقطيع من `gfxinfo`، ومعالج
+ * من `/proc/stat`، وذاكرة، وقدرة، وشبكة، وتردّدات CPU/GPU/DDR، ومُصيِّر من خريطة ذاكرة
+ * اللعبة — كلها على خيط القراءة أثناء اللعب نفسه. والحدّ الأعمّ: كل قراءة زائدة تنافس اللعبة
+ * على المعالج والـI/O، وهذا ضدّ السلاسة المطلوبة.
+ *
+ * ### القاعدة
+ *
+ * - **مقبض مطويّ بلا تسجيل:** حرارة البطارية وحدها، وهي المدخل الوحيد لتوهّج المقبض.
+ * - **لوحة مفتوحة:** كل الحقول، لأنها هي التي تعرضها.
+ * - **تسجيل جارٍ:** كل الحقول في كل وضع، لأن [nd.max.core.platform.HudRecorder] يقيّد القراءة
+ *   كاملة في جلسة اللعب؛ ولو اقتُصرت على الحرارة لبقي سجلّ الجلسة ناقصًا بلا إعلان.
+ *
+ * والمجموعتان ثابتتان مُعاد استعمالهما، فلا تُبنى مجموعة جديدة كل عيّنة (كانت `entries.toSet()`
+ * تُبنى **كل ثانية**).
+ */
+fun samplerFieldsFor(mode: GamePanelMode, recording: Boolean): Set<HudField> =
+    if (recording || mode == GamePanelMode.Open) ALL_PANEL_HUD_FIELDS else FOLDED_PANEL_HUD_FIELDS
+
+private val ALL_PANEL_HUD_FIELDS: Set<HudField> = HudField.entries.toSet()
+private val FOLDED_PANEL_HUD_FIELDS: Set<HudField> = setOf(HudField.Heat)
 
 /** الإغلاق من داخل اللوحة: تُطوى لبقية **هذه** الجلسة، واللعبة تبقى مُفعَّلة. */
 fun dismissGamePanel(state: GamePanelState): GamePanelState =

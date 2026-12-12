@@ -65,6 +65,7 @@ import nd.max.core.gamespace.panelSubject
 import nd.max.core.gamespace.panelFocusIsDecisive
 import nd.max.core.gamespace.panelForegroundIgnoringChrome
 import nd.max.core.gamespace.panelForegroundKeepingGuest
+import nd.max.core.gamespace.samplerFieldsFor
 import nd.max.core.daemon.CompanionLiveness
 import nd.max.core.daemon.ModuleWatchman
 import nd.max.core.daemon.RootShellDaemonIo
@@ -98,7 +99,6 @@ import nd.max.core.gamespace.panelStep
 import nd.max.core.gamespace.preferFocusedPackage
 import nd.max.core.platform.FpsMonitorUtil
 import nd.max.core.platform.HUD_OWNER_PANEL
-import nd.max.core.platform.HudField
 import nd.max.core.platform.HudLive
 import nd.max.core.platform.HudRecorder
 import nd.max.core.platform.HudSampler
@@ -900,13 +900,17 @@ class GamePanelService : LifecycleService() {
     /**
      * القارئ الواحد (`HudSampler`) يعمل **فقط** حين تكون اللوحة مرسومة لعبة مُفعَّلة، ويتوقف في غير ذلك.
      * كان يبدأ مع الخدمة وينتهي معها، وصار يتبع الحاجة، لأن الخدمة تبقى حيّة طويلًا الآن.
+     *
+     * **والحقول تتبع ما يُرسم لا ما يمكن قراءته:** مطويًّا يكفي توهّج المقبض (حرارة)، ومفتوحًا
+     * تُقرأ كل الحقول. والدالّة تُقاس كل عيّنة (لامدا حيّة في [`HudSampler`])، فلا تحتاج إعادة
+     * تشغيل القارئ عند فتح اللوحة أو طيّها؛ والتسجيل الجاري يُبقيها كلها كما كان.
      */
     private fun syncSampler(wanted: Boolean) {
         if (wanted && !samplerRunning) {
             HudSampler.start(
                 context = applicationContext,
                 owner = HUD_OWNER_PANEL,
-                fields = { HudField.entries.toSet() }
+                fields = { samplerFieldsFor(state.mode, recording = HudRecorder.isLive) }
             )
             samplerRunning = true
         } else if (!wanted && samplerRunning) {
