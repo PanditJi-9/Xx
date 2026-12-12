@@ -41,6 +41,7 @@ import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import nd.max.core.platform.PropertyUtils
+import nd.max.core.platform.SettingsAccess
 import nd.max.ui.util.XiaomiVendorHalUtil
 
 /** Keeps the view model's existing name while the shared type lives in core. */
@@ -73,7 +74,7 @@ class DisplayStudioViewModel @Inject constructor(
         private const val PROP_HDR = MaxManagerProps.Display.HDR_ENABLE
 
         /** Preset window/transition/animator durations, in the order shown to the user. "Off" is 0. */
-        val ANIMATION_SCALE_PRESETS = listOf(0f, 0.5f, 1f, 1.5f, 2f)
+        val ANIMATION_SCALE_PRESETS = listOf(0f, 0.5f, 0.75f, 1f, 1.5f, 2f)
         /** Preset font scales, in the order shown to the user. 1.0 is the system default. */
         val FONT_SCALE_PRESETS = listOf(0.85f, 1f, 1.15f, 1.3f)
         /** Preset screen-off timeouts in seconds, in the order shown to the user. */
@@ -99,6 +100,8 @@ class DisplayStudioViewModel @Inject constructor(
     }
 
     var animationScale by mutableStateOf(1f); private set
+    var animationScaleBusy by mutableStateOf(false); private set
+    var animationScaleFailed by mutableStateOf(false); private set
     var fontScale by mutableStateOf(1f); private set
     var screenTimeoutSeconds by mutableStateOf(30); private set
     var nightLightEnabled by mutableStateOf(false); private set
@@ -169,6 +172,8 @@ class DisplayStudioViewModel @Inject constructor(
             if (videoEnhanceEnabled) apply(videoEnhanceNode, true)
             if (hdrEnabled) apply(hdrNode, true)
 
+            animationScaleBusy = false
+            animationScaleFailed = false
             animationScale = readSetting(resolver, "global", "window_animation_scale")?.toFloatOrNull() ?: 1f
             fontScale = readSetting(resolver, "system", "font_scale")?.toFloatOrNull() ?: 1f
             screenTimeoutSeconds = ((readSetting(resolver, "system", "screen_off_timeout")?.toLongOrNull() ?: 30_000L) / 1000L).toInt()
@@ -269,11 +274,20 @@ class DisplayStudioViewModel @Inject constructor(
     }
 
     fun updateAnimationScale(scale: Float) {
-        animationScale = scale
+        if (animationScaleBusy) return
+        animationScaleBusy = true
+        animationScaleFailed = false
         viewModelScope.launch(Dispatchers.IO) {
-            nd.max.core.privilege.RootCommands.cmd("settings put global window_animation_scale $scale",
-            "settings put global transition_animation_scale $scale",
-            "settings put global animator_duration_scale $scale").exec()
+            val value = scale.toString()
+            // نكتب الثلاثة دائمًا، ثم نحكم بالقراءة الفعلية لا برمز الأمر.
+            val window = SettingsAccess.put("global", "window_animation_scale", value)
+            val transition = SettingsAccess.put("global", "transition_animation_scale", value)
+            val animator = SettingsAccess.put("global", "animator_duration_scale", value)
+            val actual = readSetting(appContext.contentResolver, "global", "window_animation_scale")
+                ?.toFloatOrNull()
+            if (actual != null) animationScale = actual
+            animationScaleFailed = !(window && transition && animator && actual == scale)
+            animationScaleBusy = false
         }
     }
 

@@ -36,6 +36,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -48,6 +52,7 @@ import nd.max.ui.component.ExpressiveListItem
 import nd.max.ui.component.NeuralCaption
 import nd.max.ui.component.NeuralPill
 import nd.max.ui.component.neuralPalette
+import nd.max.ui.design.MaxSearchField
 import nd.max.ui.design.MaxSize
 import nd.max.ui.design.MaxSpace
 import nd.max.ui.util.CareTarget
@@ -79,6 +84,13 @@ internal fun CategorySheetContent(
     val accent = MaterialTheme.colorScheme.primary
     val targets = sheet.targets
     val cleanable = !sheet.cleaning && targets != null && !targets.failed && !targets.isEmpty
+    var query by remember(sheet.category) { mutableStateOf("") }
+    val needle = query.trim()
+    val visibleRows = targets?.rows.orEmpty().filter { target ->
+        needle.isEmpty() ||
+            target.label.contains(needle, ignoreCase = true) ||
+            target.path?.contains(needle, ignoreCase = true) == true
+    }
     Column(Modifier.fillMaxWidth()) {
         Text(
             stringResource(categoryTitle(sheet.category)),
@@ -111,11 +123,33 @@ internal fun CategorySheetContent(
                 NeuralCaption(stringResource(R.string.storage_care_sheet_empty), color = p.muted)
 
             else -> {
+                if (targets.rows.size > 4) {
+                    MaxSearchField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = stringResource(R.string.storage_care_sheet_search),
+                        clearContentDescription = stringResource(R.string.storage_care_sheet_search_clear),
+                    )
+                    if (query.isNotBlank()) {
+                        NeuralCaption(
+                            stringResource(R.string.storage_care_sheet_search_scope),
+                            color = p.muted,
+                        )
+                    }
+                }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = MaxSize.dialogListMax)) {
-                    items(targets.rows, key = { it.path ?: it.label }) { target ->
+                    if (visibleRows.isEmpty()) {
+                        item {
+                            NeuralCaption(
+                                stringResource(R.string.storage_care_sheet_no_match),
+                                color = p.muted,
+                            )
+                        }
+                    }
+                    items(visibleRows, key = { it.path ?: it.label }) { target ->
                         TargetRow(target = target, onCopyPath = onCopyPath)
                     }
-                    if (targets.restCount > 0) {
+                    if (query.isBlank() && targets.restCount > 0) {
                         item {
                             NeuralCaption(
                                 stringResource(

@@ -128,6 +128,14 @@ private const val SHOW_ENGINE_CAPABILITIES = false  // قدرات المحرّك
 private const val SHOW_ENGINE_LADDER = false        // سلّم المحرّكات: أيّ محرّك يقود الصوت الآن
 private const val SHOW_RESTORE_DEFAULTS = false     // استعادة الضبط الافتراضي
 
+/**
+ * أمر المالك (2026-12-11): استعادة واجهة استوديو الصوت كما في v4.0.
+ *
+ * قسم الأنماط أُضيف بعد v4.0، فيبقى في الشجرة خلف هذا المفتاح ولا يُعرض. شرائح الأنماط
+ * داخل المعادل تبقى ظاهرة، ومسار الكتابة الآمن عبر الـViewModel لا يتغيّر.
+ */
+private const val SHOW_SOUND_PRESETS = false
+
 @Composable
 fun AudioStudioScreen(
     navController: NavController,
@@ -404,21 +412,17 @@ private fun AudioEngineTab(
         onToggle = { viewModel.setMasterEnabled(context, !masterEnabled) },
     )
 
-    // **أنماط الصوت — الطريق الذي كان مبنيًّا بالكامل ولا باب له:** `AudioSoundPresetsSection` (٢٨٠ سطرًا)
-    // و`AudioPresetController` و`applySoundPreset`/`compareSound`/`diagnoseSound` في الـViewModel،
-    // و`AudioSoundPreset` في النواة — كلّها مُصرَّفة، ولا نداء واحد لها من الشاشة. فالمستخدم لا يستطيع
-    // تطبيق نمط صوت واحد. وهي تُوضع **قبل** المقابض اليدويّة: نمط بضغطة واحدة أوّلًا، ثم من أراد ضبطًا
-    // دقيقًا ينزل إلى المعادل. والكتابة تمرّ بالمحكِّم ثمّ تُقرأ بعده، والحكم يُعرض في `KnobVerdictNotice`.
-    //
-    // **وصار للفعل الواحد مسار واحد:** شرائح الأنماط الصغيرة داخل `CyberCurveEqualizer` أدناه كانت تكتب
-    // `AudioEffectService.setPreset` مباشرةً — مسارًا ثانيًا لنفس الفعل، مكتشَفًا بالقياس. وقد وُحِّد على
-    // الـViewModel في هذه الجولة (انظر `onPresetSelect`)، فصار كل كتابة صوت من هذه الشاشة تمرّ بالمحكِّم.
-    AudioSoundPresetsSection(
-        state = state,
-        onPreset = { preset, intensity -> viewModel.applySoundPreset(context, preset, intensity) },
-        onCompare = { original -> viewModel.compareSound(context, original) },
-        onDiagnose = { viewModel.diagnoseSound() },
-    )
+    // **أنماط الصوت:** القسم الكبير أُضيف بعد v4.0، فلا يُعرض في واجهة الاستعادة. كوده
+    // وربطه بالـViewModel يبقيان خلف `SHOW_SOUND_PRESETS`، وشرائح الأنماط داخل المعادل
+    // أدناه تبقى ظاهرة وتسلك المسار الآمن نفسه (`applySoundPreset`)، فلا مسار كتابة ثانٍ.
+    if (SHOW_SOUND_PRESETS) {
+        AudioSoundPresetsSection(
+            state = state,
+            onPreset = { preset, intensity -> viewModel.applySoundPreset(context, preset, intensity) },
+            onCompare = { original -> viewModel.compareSound(context, original) },
+            onDiagnose = { viewModel.diagnoseSound() },
+        )
+    }
 
     // معادل الترددات بالمنحنى الانسيابي (Cyber Curve Equalizer)
     CyberCurveEqualizer(

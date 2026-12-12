@@ -910,8 +910,11 @@ class HomeDashboardViewModel(application: Application) : AndroidViewModel(applic
     private fun gpuLiveBounds(): Pair<Int?, Int?> {
         val path = gpuNodePath() ?: return null to null
         val device = gpuDevice?.takeIf { it.path == path } ?: return null to null
-        val minRaw = RootFileAccess.read("$path/min_freq")?.trim()?.toLongOrNull()
-        val maxRaw = RootFileAccess.read("$path/max_freq")?.trim()?.toLongOrNull()
+        // الأسماء من مالك العقدة نفسه: Samsung Exynos يعرض `gpu_min_clock`/`gpu_max_clock`،
+        // وقراءة `min_freq` الحرفية كانت تُظهر «لا مدى» على الرئيسية بينما شاشة GPU تقرأه.
+        val nodes = GpuHardwareBackend.controlPaths(path)
+        val minRaw = RootFileAccess.read(nodes.min)?.trim()?.toLongOrNull()
+        val maxRaw = RootFileAccess.read(nodes.max)?.trim()?.toLongOrNull()
         return GpuHardwareBackend.frequencyMHz(device, minRaw)?.toInt()?.takeIf { it > 0 } to
             GpuHardwareBackend.frequencyMHz(device, maxRaw)?.toInt()?.takeIf { it > 0 }
     }

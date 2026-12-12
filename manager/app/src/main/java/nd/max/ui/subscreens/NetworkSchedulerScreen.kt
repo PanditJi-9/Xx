@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import nd.max.R
@@ -65,6 +66,7 @@ import nd.max.ui.design.MaxScreen
 import nd.max.ui.design.MaxSection
 import nd.max.ui.design.MaxSpace
 import nd.max.ui.design.MaxSwitchRow
+import nd.max.ui.viewmodel.NetworkPolicyViewModel
 import nd.max.ui.viewmodel.NetworkSchedulerViewModel
 
 /** Kernel nodes this screen reads; shown as machine truth on condition panels. */
@@ -73,11 +75,15 @@ private const val KERNEL_SOURCES = "/proc/sys/net/ipv4 \u00b7 /proc/sys/kernel"
 @Composable
 fun NetworkSchedulerScreen(
     navController: NavController,
-    viewModel: NetworkSchedulerViewModel = viewModel()
+    viewModel: NetworkSchedulerViewModel = viewModel(),
+    policyViewModel: NetworkPolicyViewModel = hiltViewModel()
 ) {
     val accent = MaterialTheme.colorScheme.primary
 
-    LaunchedEffect(Unit) { viewModel.loadState() }
+    LaunchedEffect(Unit) {
+        viewModel.loadState()
+        policyViewModel.loadState()
+    }
 
     // Secondary choices and raw parameters are folded: one section, one idea.
     var congestionExpanded by remember { mutableStateOf(false) }
@@ -94,12 +100,16 @@ fun NetworkSchedulerScreen(
             technicalDetail = KERNEL_SOURCES
         )
 
-        false -> MaxCondition(
-            kind = MaxConditionKind.Unsupported,
-            title = screenTitle,
-            detail = stringResource(R.string.net_sched_unavailable),
-            technicalDetail = KERNEL_SOURCES
-        )
+        false -> if (policyViewModel.privateDnsSupported || policyViewModel.wifiScanAvailable) {
+            null
+        } else {
+            MaxCondition(
+                kind = MaxConditionKind.Unsupported,
+                title = screenTitle,
+                detail = stringResource(R.string.net_sched_unavailable),
+                technicalDetail = KERNEL_SOURCES
+            )
+        }
 
         else -> null
     }
@@ -123,6 +133,9 @@ fun NetworkSchedulerScreen(
                 congestionExpanded = congestionExpanded,
                 onToggleCongestion = { congestionExpanded = !congestionExpanded }
             )
+            PrivateDnsSection(policyViewModel)
+            WifiPolicySection(policyViewModel)
+            MtuSection(policyViewModel)
             SchedulerSection(
                 vm = viewModel,
                 scalingExpanded = scalingExpanded,
@@ -390,6 +403,177 @@ private fun AdvancedSection(
             }
         }
     }
+}
+
+@Composable
+private fun PrivateDnsSection(vm: NetworkPolicyViewModel) {
+    if (!vm.privateDnsSupported) return
+
+    MaxSection(
+        title = stringResource(R.string.net_policy_private_dns_title),
+        description = stringResource(R.string.net_policy_private_dns_desc)
+    ) {
+        MaxGroup {
+            MaxChoiceRow(
+                title = stringResource(R.string.net_policy_private_dns_off),
+                selected = vm.privateDnsMode == NetworkPolicyViewModel.MODE_OFF,
+                enabled = !vm.privateDnsBusy,
+                onSelect = { vm.setPrivateDns(NetworkPolicyViewModel.MODE_OFF) }
+            )
+            MaxGroupDivider()
+            MaxChoiceRow(
+                title = stringResource(R.string.net_policy_private_dns_auto),
+                selected = vm.privateDnsMode == NetworkPolicyViewModel.MODE_OPPORTUNISTIC,
+                enabled = !vm.privateDnsBusy,
+                onSelect = { vm.setPrivateDns(NetworkPolicyViewModel.MODE_OPPORTUNISTIC) }
+            )
+            MaxGroupDivider()
+            MaxChoiceRow(
+                title = stringResource(R.string.net_policy_private_dns_hostname),
+                selected = vm.privateDnsMode == NetworkPolicyViewModel.MODE_HOSTNAME,
+                enabled = !vm.privateDnsBusy,
+                onSelect = {
+                    vm.setPrivateDns(
+                        NetworkPolicyViewModel.MODE_HOSTNAME,
+                        vm.privateDnsSpecifier.ifBlank {
+                            NetworkPolicyViewModel.providers.first().host
+                        }
+                    )
+                }
+            )
+        }
+
+        if (vm.privateDnsMode == NetworkPolicyViewModel.MODE_HOSTNAME) {
+            MaxGroup {
+                NetworkPolicyViewModel.providers.forEachIndexed { index, provider ->
+                    if (index > 0) MaxGroupDivider()
+                    MaxChoiceRow(
+                        title = provider.label,
+                        subtitle = provider.host,
+                        selected = vm.privateDnsSpecifier == provider.host,
+                        enabled = !vm.privateDnsBusy,
+                        onSelect = {
+                            vm.setPrivateDns(NetworkPolicyViewModel.MODE_HOSTNAME, provider.host)
+                        }
+                    )
+                }
+                MaxGroupDivider()
+                RawValueRow(
+                    title = stringResource(R.string.net_policy_private_dns_custom),
+                    value = vm.privateDnsSpecifier,
+                    onConfirm = { value ->
+                        vm.setPrivateDns(NetworkPolicyViewModel.MODE_HOSTNAME, value)
+                    }
+                )
+            }
+        }
+
+        if (vm.privateDnsFailed) {
+            PolicyNote(stringResource(R.string.net_policy_private_dns_failed))
+        }
+    }
+}
+
+@Composable
+private fun WifiPolicySection(vm: NetworkPolicyViewModel) {
+    if (!vm.wifiScanAvailable) return
+    var confirmRestart by remember { mutableStateOf(false) }
+
+    MaxSection(
+        title = stringResource(R.string.net_policy_wifi_title),
+        description = stringResource(R.string.net_policy_wifi_desc)
+    ) {
+        MaxGroup {
+            MaxSwitchRow(
+                title = stringResource(R.string.net_policy_wifi_scan),
+                subtitle = stringResource(R.string.net_policy_wifi_scan_desc),
+                icon = Icons.Rounded.Wifi,
+                checked = vm.wifiScanEnabled,
+                enabled = !vm.wifiScanBusy,
+                onCheckedChange = vm::setWifiScan
+            )
+            MaxGroupDivider()
+            MaxRow(
+                title = stringResource(R.string.net_policy_wifi_restart),
+                subtitle = if (vm.wifiEnabled == false) {
+                    stringResource(R.string.net_policy_wifi_off)
+                } else {
+                    stringResource(R.string.net_policy_wifi_restart_desc)
+                },
+                icon = Icons.Rounded.Sync,
+                enabled = !vm.wifiRestartBusy && vm.wifiEnabled != false,
+                onClick = { confirmRestart = true }
+            )
+        }
+        if (vm.wifiScanFailed) {
+            PolicyNote(stringResource(R.string.net_policy_wifi_scan_failed))
+        }
+        if (vm.wifiRestartFailed) {
+            PolicyNote(stringResource(R.string.net_policy_wifi_restart_failed))
+        }
+    }
+
+    CustomContentDialog(
+        visible = confirmRestart,
+        title = stringResource(R.string.net_policy_wifi_restart_title),
+        onDismiss = { confirmRestart = false },
+        onConfirm = {
+            confirmRestart = false
+            vm.restartWifi()
+        }
+    ) {
+        Text(
+            text = stringResource(R.string.net_policy_wifi_restart_body),
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
+private fun MtuSection(vm: NetworkPolicyViewModel) {
+    val iface = vm.interfaceName ?: return
+    val current = vm.mtu ?: return
+
+    MaxSection(
+        title = stringResource(R.string.net_policy_mtu_title),
+        description = stringResource(R.string.net_policy_mtu_desc, iface)
+    ) {
+        MaxGroup {
+            MaxRow(
+                title = stringResource(R.string.net_policy_mtu_current),
+                subtitle = iface,
+                trailing = {
+                    Text(
+                        text = current.toString(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            )
+            vm.mtuPresets.forEach { value ->
+                MaxGroupDivider()
+                MaxChoiceRow(
+                    title = value.toString(),
+                    selected = current == value,
+                    enabled = !vm.mtuBusy,
+                    onSelect = { vm.setMtu(value) }
+                )
+            }
+        }
+        if (vm.mtuFailed) {
+            PolicyNote(stringResource(R.string.net_policy_mtu_failed))
+        }
+    }
+}
+
+@Composable
+private fun PolicyNote(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = MaxSpace.groupPadding, vertical = MaxSpace.sm)
+    )
 }
 
 /**

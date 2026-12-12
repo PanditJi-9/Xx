@@ -29784,6 +29784,58 @@ design_tokens 0 · hardening_guard ✓ · provenance_guard (٤٨٧٢ ملفًّ�
 
 **١٠. حدّ يُقال:** الاهتزاز لا يُقاس إلا على جهاز (لا جهاز: `adb 192.168.1.10:39527` منقطع)، ونجاح CI يثبت الترجمة والاختبارات لا الإحساس الفعلي. وما لم يُؤخذ من السكربت أُعلن رفضه بسبب مقيس، لا أُهمل صامتًا.
 
+## تكملة ٣١٤ — دعم Samsung Exynos للمعالج الرسومي: سطح `/sys/kernel/gpu` بدل غياب `devfreq` (2026-12-12)
+
+**أمر المالك (نصّه):** «هذا من شخص يستخدم samsung اريد اضافة دعم شامل له لان بعض الاشياء لا تعمل مثل شاشة gpu /storage/emulated/0/Download/Nekogram/MaxManager_Logs_20261212_063712.tar.gz».
+
+**١. المقيس من حزمة الجهاز — لا استنتاج.** الجهاز **SM-M146B · samsung m14x · Exynos 1330 (`s5e8535`) · Android 16/API 36 · kernel 5.15.211 · Mali r38p1 (`mali0`)**. و`device_blueprint.txt` يقول `[devfreq] devices: 17000010.devfreq_mif, 17000020.devfreq_int` والباقي `m2m0/disp/aud/cam/csis/isp/mfc0` — **ولا `mali` فيها**، ثم `[gpu-selection] state: UNAVAILABLE / no-gpu-provider` و`GPU_FREQUENCY/GOVERNOR NONE`. و`dmesg-live.log` يثبت أن السائق حيّ: `mali 10300000.mali: Kernel DDK version r38p1-01eac0` · `Probed as mali0` · `No OPPs found in device tree!`. و`avc_maxmanager.txt` يكرّر `denied { read } … name="devfreq" … scontext=u:r:untrusted_app … app=nd.max`، أي أن الحجب موجود لكنه ليس السبب الوحيد: العقدة **ليست** في `/sys/class/devfreq` أصلًا.
+
+**٢. النظير القائم — لم يُبنَ مسار ثانٍ (§0.5).** المستودع يعرف واجهة Samsung مسبقًا: `binprofiles/src/chipsets/exynos.rs` يكتب `/sys/kernel/gpu/gpu_max_clock` و`gpu_min_clock` ويقرأ `gpu_available_frequencies`؛ و`NodeCatalog` فيه `kernel_gpu_max`؛ و`archdaemon/.../PerAppKernel.c` يعرف مرآة `/sys/class/misc/mali0/device/devfreq/<node>`. فوسّعنا **`GpuHardwareBackend` نفسه** — المالك الواحد — ولم نضف شاشة أو backend موازيًا.
+
+**٣. التعديلات.**
+- `GpuHardwareBackend.kt`: `SAMSUNG_KERNEL_GPU = /sys/kernel/gpu` و`SAMSUNG_MALI_DEVFREQ = /sys/class/misc/mali0/device/devfreq`؛ `SAMSUNG_CLOCK_SURFACES` تقرأ `gpu_min_clock`/`gpu_max_clock`/`gpu_clock`/`gpu_available_frequencies` مع بديل `gpu_freq_table`، و`gpu_governor` مع بديل `gpu_available_governor(s)`؛ القراءة في نداء واحد، والوحدة تُستنتج (**kHz** على هذا السطح) ولا تُفترض.
+- `ControlPaths`/`controlPaths` مصدر واحد لأسماء العقد: `gpu_min_clock`/`gpu_max_clock`/`gpu_clock`/`gpu_governor` على Samsung، و`min_freq`/`max_freq`/`cur_freq`/`governor` على devfreq. استُعمل في الكتابة والقياس والاستعادة والقدرة والرئيسية، فلا يبقى كاتب يبني `min_freq` حرفيًّا على جهاز لا يملكها.
+- `scan`: بعد `/sys/class/devfreq` تُعدَّد مرآة Mali تحت `misc`، وإن لم تُقرأ ساعة موثوقة يُقرأ سطح `/sys/kernel/gpu`. ولا يُضاف سطح إن قرأ سابقُه ساعةً موثوقة ⇒ **مالك واحد**.
+- `readCandidateAt`: نفس قارئ `devfreq` بجذر قابل للتغيير (مرآة Samsung)، بلا نسخة ثانية.
+- `readLoad`: `gpu_busy` تحت مسار السطح ثم `/sys/kernel/gpu/gpu_busy` ثم GED؛ `measuredFrequency` يقرأ `gpu_clock` على Samsung ثم مرآة Mali `device/clock` احتياطًا؛ `writeRangeRaw` وكتابة الحاكم واستعادته تمرّ بـ`controlPaths`.
+- `GpuLiveRead`/`PanelClocks`: قراءة `cur_freq`/`max_freq` الحيّة صارت من `controlPaths`، فلا تظهر «Aucune lecture» على سطح Samsung. وأُضيف `gpu_busy` لمرشّحات الحمل.
+- `HardwareCapabilityResolver`: دليل `GPU_GOVERNOR`/`GPU_FREQUENCY` من العُقَد الفعلية لا من أسماء devfreq.
+- `PerAppRecoveryStore`: استعادة GPU بعد انهيار تستعمل أسماء العقد الصحيحة.
+- `HomeDashboardViewModel.gpuLiveBounds`: مدى الرئيسية من `controlPaths`، فلا يبقى «لا مدى» بينما شاشة GPU تقرأه.
+- اختبار `GpuControlModelTest.samsungKernelGpuSurfaceIsOwnedAndWrittenWithItsOwnNodes`: يبني سطح Samsung، يتحقق من `READY` و`Family.MALI` و`KHZ` و`READ` ثم يكتب `min/max` على `gpu_min_clock`/`gpu_max_clock` ويؤكد عدم كتابة `min_freq`.
+
+**٤. ما لم يُلمس، بصراحة.** `UFS_FREQUENCY NONE` في البصمة ليس عطب اكتشاف: لا عقدة تردد UFS في `devfreq` على هذا الجهاز، ولم يُضف مسار تخميني. `TOUCH_CONTROL NONE` باقٍ لأن كتابة أوضاع `sec_tsp` بلا عقد مكتوب/وحدة مثبتة تُنتج حالة مجهولة (ADR-11). و`KERNEL_VM NONE` ليس خاصًّا بـSamsung ولم يُغيّر. وتحكّم التخزين القائم (`StorageTuning` لطابور الكتلة) لم يُمسّ.
+
+**٥. البوابات المحلية (خروج 0):** `kt_balance --assert` **٣٨٢٤ ملفًا · عوائق ٠** · `kt_balance --self-test` **١٧ حالة · ٠ إخفاق** · `code_health --assert` **صحّة نظيفة** · `i18n_coverage --assert` **٨٤+en · ٨٥ كودًا · عوائق ٠** · `design_tokens --assert` **٢٤٥/٣٠٠** · `provenance_guard --assert` **٦٠٧٤ ملفًا · ٠ مسار مرجعي** · `git diff --check` نظيف.
+
+**٦. حدّ الترجمة — لا ادّعاء.** لم يُشغَّل بناء محلي (§0.10)، ولم يُدفع إلى `main` لعدم وجود إذن صريح في هذه الجولة. فتصريف Kotlin واختبارات release **غير مُتحقّقة في هذه البيئة**؛ يلزم دفع بموافقة المالك لتشغيل Quick Verify (`390059589`)، ثم قراءة `conclusion` والسجل. وما لا يُثبته إلا جهاز: وجود `/sys/kernel/gpu` فعلًا، وقابلية كتابة عُقَده تحت KernelSU/SELinux، وتحوّل التردد فعليًا. البناء — حين يُطلب — يثبت الترجمة والاختبارات لا سلوك العتاد.
+
+## تكملة ٣١٥ — إعادة تصميم شاشة التخزين: أربعة تبويبات، سجلّ تنظيف، وبحث تطبيقات (2026-12-12)
+
+**أمر المالك (نصّه):** «اريد اعادة تصميم شاشة التخزين ووظائفه من الصفر ليكون مثل https://github.com/d4rken-org/sdmaid-se وبه جميع ميزاته بل واكثر غني».
+
+**١. ما وُجد قبل البناء (§0.5) — فلا مسار ثانٍ.** الشاشة القديمة كانت لفة واحدة طويلة (679 سطرًا) فوق محرّك قائم `StorageCareEngine` (947 سطرًا) بـ11 فئة، و`StorageCareModel` يحمل الآمن/المراجعة، و`StorageDetailScreen` محلّل قراءة. فأُعيد بناء **الواجهة** حول المحرّك نفسه: لا فئة جديدة، ولا قالب حذف جديد، ولا مسار كتابة من `ui/**`؛ و`StorageDetail` بقي محلّلًا لا نسخة ثانية من العناية.
+
+**٢. الهيكل الجديد.** `StorageCareScreen.kt` صارت هيكلًا (تبويبات، أوراق، تنقّل، نسخ مسار)، و`StorageCareDashboard.kt` جديدًا للعرض:
+- **Clean:** رأس سعة (`StorageHero`: حلقة، مستخدم/متاح، آخر تنظيف)، لوحة فعل (`CleanCommandPanel`: المجموع المقيس، «نظّف الآن»، «اختر الآمن»، «أعد القياس»، أكبر فئة، نقص القياس)، شبكة فئات مقسومة إلى **موصى بها** و**راجعها أولًا** (من `StorageCareModel` لا من الشاشة)، وسجلّ آخر خمس جولات.
+- **Analyze:** `AnalysisSection` القائم كما هو (تركيب، أكبر مجلدات/ملفات، فتح التفصيل).
+- **Apps:** بحث بالاسم/الحزمة، ترتيب Total/Cache/Data/Name، مرشّحا «إخفاء النظام» و«ذات كاش»، بطاقة منح الوصول، وورقة تطبيق للأجزاء والمسح.
+- **Tools:** المحلّل الكامل، مدير الملفات، dex2oat، التجميد.
+- **الورقة:** بحث داخل سرد الفئة (اسم/مسار) مع توضيح أن التنظيف يبقى على الفئة كلها، و`restCount` يبقى مخفيًّا أثناء البحث.
+- **ملفّان جديدان:** `StorageCleanHistory.kt` (ترميز نصّي `atMs|freed|verified|keys` في SharedPreferences، سقف 20 جولة، سطر مشوّه يُسقط وحده) و`StorageAppFilter.kt` (قرار خالص على JVM).
+
+**٣. حمايات لم تُكسر.** الفئات 11 كما هي، والآمن وحده مُشّر افتراضيًّا؛ الفئات التي تحتاج جذرًا تبقى مخفيّة بلا جذر؛ ونصوص النطاق صُحّحت من «ثلاث/سبع» إلى **أربع/إحدى عشرة** فئة؛ ووصف المكرّرات صار يقول صراحةً **«تُبقى نسخة واحدة من كل مجموعة»**؛ و`selectSafe` صار يرشّح المرئي فقط، و`measureAll` يرفض جولة موازية غير مفروضة، والشاشة تُعيد القياس عند تغيّر طبقة الجذر بدل انتظار إعادة الفتح. ولا كتابة sysfs/root من الواجهة.
+
+**٤. اختبارات جديدة — 11 حالة، لم تُشغَّل هنا.** `StorageCleanHistoryTest` (ذهاب/عودة، السقف، السطر المشوّه، الفراغ، المحرَّر السالب، فئة مجهولة) و`StorageAppFilterTest` (الترتيب الافتراضي، الكاش، البحث بالاسم/الحزمة، المرشّحان، الاستعلام الفارغ). **الترجمة والاختبارات غير متحقّقة في هذه البيئة** — لا بناء محلي (§0.10) ولا دفع بلا إذن.
+
+**٥. البوابات المحلية (خروج 0):** `kt_balance --assert` **٣٨٣٤ ملفًا · عوائق ٠** · `code_health --assert` **صحّة نظيفة** · `i18n_coverage --assert` **٨٤+en · ٨٥ كودًا · عوائق ٠** · `i18n_coverage --prune all --assert` **مفاتيح يتيمة ٠** · `design_tokens --assert` **٢٤٥/٣٠٠** · `provenance_guard --assert` **٠ مسار مرجعي** · `git diff --check` نظيف.
+
+**وزيادة تُقال:** `resource_compile --assert` بالمحرّك الافتراضي **لم يمرّ بيئيًّا**: `aapt2` الخاص بـSDK يخرج `-4`/`SIGILL` حتى على `aapt2 version`؛ وبـ`/usr/bin/aapt2` (2.19-debian) مرّت **مجلّدات الموارد كلها** (خروج 0). فالمرور بديل لا حكم Gradle؛ والصورة الحقيقية تبقى لـQuick Verify.
+
+**٦. حدّ الترجمة والجهاز — لا ادّعاء.** لم يُبنَ ولم يُدفَع؛ تصريف Kotlin واختبارات release **غير متحقّقة**. ولا جهاز: الشكل واللمس وRTL وكثافة الخط لم تُرَ؛ وما لا يُثبته إلا جهاز يبقى غير متحقّق مهما بلغت البوابات. ولا يُدَّعى أن الشاشة «تعمل» قبل Quick Verify وقراءة `conclusion`.
+
+**٧. ما لم يُنجز بعد، بصراحة.** لم تُضف بعد: اختيار **النسخة المُبقاة** في المكرّرات (المحرّك يُبقي الأولى ويحذف الباقي)، وجدولة/تنظيف تلقائي، ومرشّحات استبعاد (قواعد/مسارات)، وقائمة تطبيقات أبعد من أعلى 12 التي يقرأها `AppStorageReader`. هذه جولة تالية، لا ادّعاء اكتمال تكافؤ مع SD Maid.
+
 ## تكملة ٣١٦ — إشعار لوحة الألعاب في الخمول: يزول عند الخمول ويبقى داخل اللعبة (2026-12-12)
 
 **أمر المالك (نصّه):** «لا داعي لظهور هذا الاشعار قم بازالته» — مع لقطة من Nekogram.
@@ -30090,52 +30142,3 @@ Mali — **غير مُتحقَّقة**؛ القياس هنا بنيويّ وحك
 
 **الترخيص:** لا كود منقول من أي مرجع؛ تعديل في شيفرتنا القائمة وقاعدة نقية جديدة، ولا صفّ جديد في
 `THIRD_PARTY_NOTICES` أو `Credits`.
-
-### تكملة ٣٢٤ — محرّك الصوت: مسار كتابة واحد، قيم محفوظة، وتطبيق لا يحجز الواجهة
-
-**أمر المالك (٢٠٢٦-١٢-١٢):** «اكمل تحسين المشروع واصلح مشكلة استوديو الصوت به مشاكل كثيره جدا»
-— بلا لقطة ولا سجل مرفق، فكان الحكم على الكود نفسه، والعيوب التالية **مُثبتة بالنصّ** لا بالتخمين:
-
-1. **الشاشة كانت تكتب الخدمة مباشرة.** `AudioEngineTab` تنادي `AudioEffectService.toggleMaster`
-   و`updateBassBoost`/`updateVirtualizer`/`updateLoudness`/`updateEqualizerBand` من داخل التركيب:
-   كل بكسل سحب يبني المؤثّرات ويكتبها على كل الجلسات **في خيط الواجهة**، وكل فعل يفلت من سطر
-   `EventLog.audioOp` ومن تحديث حالة الشاشة.
-2. **لا حفظ لقيم المحرّك.** `AudioEffectPrefs` كانت تحفظ enabled/preset/intensity فقط؛ فمن ضبط
-   المقابض يدويًّا وجدها أصفارًا بعد موت العملية أو إعادة الإقلاع.
-3. **`masterEnabled` افتراضيًّا `true` والخدمة غير حيّة**، و`engineActive` يضمّه بـOR: فينبض تبويب
-   المحرّك وتظهر المقابض فعّالة بلا محرّك.
-4. **مقبض الوضوح حالةٌ يتيمة:** يبدأ صفرًا في كل فتح، ولا يتبع سحب النطاق الخامس، ويكتب المعادل
-   بمسار ثانٍ.
-5. **سقف الجهارة ٣٠ dB في الواجهة** بينما السقف المعلن `AudioStrengthBounds.UI_LOUDNESS_MAX_MB = 1000`
-   أي ١٠ dB — وعدٌ بثلاثة أضعاف ما تقبله الواجهة نفسها.
-6. **تطبيق النمط من الشاشة كان بـ`start` لا `setPreset`**، فتبقى قيم محرّك التشغيل قديمة حتى تُعالَج
-   نيّة الخدمة.
-
-**ما نُفّذ (الالتزام `579ac6a8`، ٨ ملفات، +٥٥٣/−٥٤):**
-- **`AudioEffectPrefs`** تحفظ وتقرأ قيم المحرّك الأربع (سلّم معادل ١٠ درجات، باس/محيط ٠..١٠٠، جهارة
-  ٠..٣٠٠٠ mB) مع قرار التمكين والنمط؛ والمدخل المشوّه يعود أصفارًا لا استثناء.
-- **`AudioEffectService`**: خيط `max-audio-apply` واحد (HandlerThread) يدمج الطلبات — سحب المقبض لا
-  يبني مؤثّرًا لكل بكسل ولا يحجز الواجهة؛ حفظٌ مؤجَّل ٥٠٠ ms أثناء السحب وحفظٌ فوري عند القرار؛
-  استعادة قيم المحرّك عند `start` إن كان النمط OFF؛ حساب قيم النمط **متزامنًا** عند اختياره؛
-  `masterEnabled` يبدأ `false` ولا يصير `true` إلا بفعل يبدأ شيئًا.
-- **`AudioStudioUiState`** يحمل `masterEnabled`، و**الـViewModel** يوحّد المسار: يستعيد القرار المحفوظ
-  في `load`، ويستبدل `start` بـ`setPreset`، ويكشف `setMasterEnabled`/`applyEngineEqBand`/
-  `applyEngineStrength` — كل كتابة تمرّ بها وتُسجَّل بـ`EventLog.audioOp` («أُرسل» لا «طُبِّق»).
-- **الشاشة** تقرأ `state.masterEnabled`، وتشتق الوضوح من `eqBands[5]` عبر `AudioClarityMapping`
-  (٠..١٢ dB في مكان واحد)، وتقصّ الجهارة عند السقف المعلن.
-- **اختباران جديدان:** `AudioClarityMappingTest` (٦ حالات نقيّة) و`AudioEngineWritePathTest` (حارسٌ
-  نصّي يفشل إن عادت نداءات الخدمة المباشرة إلى الشاشة).
-
-**البوابات المحلية (كلها خروج ٠):** `kt_balance` ٣٨٥١ ملفًا/٠ · `code_health` صحّة = ٠ (الحرفيّات ٣/٤) ·
-`i18n_coverage` ٨٤+en/٨٥/٠ و`--prune all` يتيمة ٠ · `design_tokens` ٢٤٥/٣٠٠ · `jni_symbols` ٢٣/٠/٠/٠ ·
-`license_audit` نظيف · `readme_assets` و`store_thumbnails` سليمان · `provenance_guard` ٦٠٩٦/٠/٠ ·
-`hardening_guard` قائم · `git diff --check` نظيف (والمرحَّل كذلك).
-
-**البناء:** `49008613467` — **نجح** في **١٥د ١٤ث**.
-
-**حدود تُعلن:** لا جهاز في هذه البيئة. `AudioEffect` نداءات منصّة لا sysfs، والتحقق منها سمعيًا يحتاج
-جهازًا؛ وعلى Android 10+ قد تُرفض المؤثّرات على الجلسة العامة ٠ فيُستخدم بديل جلسة معاينة غير مسموعة
-(سلوك قائم لم يُغيَّر). ولم يُقس أنَّ السحب صار أنعم على جهاز حقيقي — قِيس فقط أنه لم يبقَ على خيط
-الواجهة ولا يُنشئ مؤثّرًا لكل بكسل في الكود. وما لم يُثبته CI يبقى «غير مُتحقَّق»، لا «يعمل».
-
-**الترخيص:** لا كود منقول؛ تعديل في شيفرة المستودع واختباراتها، ولا صفّ جديد في `THIRD_PARTY_NOTICES`.

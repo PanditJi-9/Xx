@@ -341,8 +341,9 @@ class NetworkSchedulerViewModel : ViewModel() {
     fun setTcpCongestion(algorithm: String) {
         viewModelScope.launch(Dispatchers.IO) {
             writeNode(TCP_CONG, algorithm)
-            tcpCongestion = readNode(TCP_CONG)
-            PropertyUtils.set(PROP_TCP_CONG, algorithm)
+            val actual = readNode(TCP_CONG).trim()
+            tcpCongestion = actual
+            if (actual == algorithm) PropertyUtils.set(PROP_TCP_CONG, actual)
         }
     }
 
@@ -391,52 +392,66 @@ class NetworkSchedulerViewModel : ViewModel() {
     fun setTunableScaling(index: Int) {
         val safeIndex = index.coerceIn(0, TUNABLE_SCALING_MODES.lastIndex)
         val mode = TUNABLE_SCALING_MODES[safeIndex]
-        tunableScalingIndex = safeIndex
         viewModelScope.launch(Dispatchers.IO) {
             writeNode(SCHED_TUNABLE_SCALING, mode)
-            PropertyUtils.set(PROP_TUNABLE_SCALING, mode)
+            val actual = readNode(SCHED_TUNABLE_SCALING).toIntOrNull()
+                ?.coerceIn(0, TUNABLE_SCALING_MODES.lastIndex)
+            if (actual != null) tunableScalingIndex = actual
+            if (actual == safeIndex) PropertyUtils.set(PROP_TUNABLE_SCALING, mode)
         }
     }
 
     fun setUclampMax(value: String) {
-        uclampMaxValue = value
         viewModelScope.launch(Dispatchers.IO) {
             writeNode(SCHED_UCLAMP_MAX, value)
-            PropertyUtils.set(PROP_UCLAMP_MAX, value)
+            val actual = readNode(SCHED_UCLAMP_MAX).trim()
+            if (actual.isNotEmpty()) uclampMaxValue = actual
+            if (actual == value.trim()) PropertyUtils.set(PROP_UCLAMP_MAX, actual)
         }
     }
 
     fun setUclampMin(value: String) {
-        uclampMinValue = value
         viewModelScope.launch(Dispatchers.IO) {
             writeNode(SCHED_UCLAMP_MIN, value)
-            PropertyUtils.set(PROP_UCLAMP_MIN, value)
+            val actual = readNode(SCHED_UCLAMP_MIN).trim()
+            if (actual.isNotEmpty()) uclampMinValue = actual
+            if (actual == value.trim()) PropertyUtils.set(PROP_UCLAMP_MIN, actual)
         }
     }
 
     fun setPrintk(value: String) {
-        printkValue = value
         viewModelScope.launch(Dispatchers.IO) {
             writeNode(PRINTK, value)
-            PropertyUtils.set(PROP_PRINTK, value)
+            val actual = readNode(PRINTK).trim()
+            if (actual.isNotEmpty()) printkValue = actual
+            if (actual == value.trim()) PropertyUtils.set(PROP_PRINTK, actual)
         }
     }
 
     fun setGenericTunable(path: String, value: String) {
-        genericTunables = genericTunables.map { if (it.path == path) it.copy(value = value) else it }
         viewModelScope.launch(Dispatchers.IO) {
             writeNode(path, value)
-            val overrides = parseGenericOverrides(PropertyUtils.get(PROP_GENERIC_OVERRIDES)).toMutableMap()
-            overrides[path] = value
-            PropertyUtils.set(PROP_GENERIC_OVERRIDES, serializeGenericOverrides(overrides))
+            val actual = readNode(path).trim()
+            if (actual.isNotEmpty()) {
+                genericTunables = genericTunables.map {
+                    if (it.path == path) it.copy(value = actual) else it
+                }
+            }
+            if (actual == value.trim()) {
+                val overrides = parseGenericOverrides(PropertyUtils.get(PROP_GENERIC_OVERRIDES)).toMutableMap()
+                overrides[path] = actual
+                PropertyUtils.set(PROP_GENERIC_OVERRIDES, serializeGenericOverrides(overrides))
+            }
         }
     }
 
     private fun setBoolNode(path: String, prop: String, enabled: Boolean, updateState: (Boolean) -> Unit) {
-        updateState(enabled)
         viewModelScope.launch(Dispatchers.IO) {
-            writeNode(path, if (enabled) "1" else "0")
-            PropertyUtils.set(prop, if (enabled) "1" else "0")
+            val desired = if (enabled) "1" else "0"
+            writeNode(path, desired)
+            val actual = readNode(path).trim()
+            if (actual.isNotEmpty()) updateState(isOn(actual))
+            if (actual == desired) PropertyUtils.set(prop, desired)
         }
     }
 }

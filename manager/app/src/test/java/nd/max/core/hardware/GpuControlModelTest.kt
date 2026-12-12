@@ -859,4 +859,43 @@ class GpuControlModelTest {
         assertNull(selection.device)
         assertEquals(GpuHardwareBackend.SelectionState.UNAVAILABLE, selection.state)
     }
+
+    /**
+     * Samsung Exynos (SM-M146B · Mali r38p1): لا عقدة `mali` تحت `/sys/class/devfreq`، والتحكّم
+     * في `/sys/kernel/gpu` بالكيلوهرتز. السطح يُختار مالكًا واحدًا، ويُكتب بأسمائه لا بأسماء
+     * `devfreq` التي لا وجود لها على هذا الجهاز.
+     */
+    @Test fun samsungKernelGpuSurfaceIsOwnedAndWrittenWithItsOwnNodes() {
+        val base = "/sys/kernel/gpu"
+        val fake = FakeIo(
+            mutableMapOf(
+                "$base/gpu_min_clock" to "156000",
+                "$base/gpu_max_clock" to "949000",
+                "$base/gpu_clock" to "377000",
+                "$base/gpu_available_frequencies" to "156000 200000 377000 650000 949000",
+                "$base/gpu_governor" to "interactive",
+                "$base/gpu_available_governor" to "interactive performance",
+            ),
+            setOf("$base/gpu_min_clock", "$base/gpu_max_clock", "$base/gpu_governor"),
+        )
+
+        val selection = GpuHardwareBackend.selection(fake)
+        val device = selection.device!!
+        assertEquals(GpuHardwareBackend.SelectionState.READY, selection.state)
+        assertEquals(base, device.path)
+        assertEquals(GpuHardwareBackend.Family.MALI, device.family)
+        assertEquals(GpuHardwareBackend.FrequencyUnit.KHZ, device.frequencyUnit)
+        assertEquals(377000L, device.currentFreq)
+        assertEquals(949000L, device.maxFreq)
+        assertTrue(device.devfreqCeilingWritable)
+        assertTrue(device.evidence.contains("samsung-gpu-identity"))
+        assertTrue(device.evidence.contains("samsung-exynos-kernel-gpu-surface"))
+        assertEquals("$base/gpu_min_clock", GpuHardwareBackend.controlPaths(device).min)
+
+        val applied = GpuHardwareBackend.apply(device, GpuHardwareBackend.Request(200000L, 650000L), fake)
+        assertTrue("الكتابة تُقبل على عقد Samsung نفسها", applied.verified)
+        assertEquals("200000", fake.value("$base/gpu_min_clock"))
+        assertEquals("650000", fake.value("$base/gpu_max_clock"))
+        assertNull("ولا تُكتب عقدة devfreq غير موجودة", fake.value("$base/min_freq"))
+    }
 }

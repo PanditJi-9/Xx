@@ -14,8 +14,33 @@ object GpuHardwareBackend {
     private const val ROOT = "/sys/class/devfreq"
     private const val THERMAL_ROOT = "/sys/class/thermal"
 
+    /**
+     * سطح Samsung Exynos للمعالج الرسومي — **ليس** تحت `/sys/class/devfreq`.
+     *
+     * الدليل من جهاز المالك نفسه (SM-M146B · Exynos 1330 · Mali r38p1): عدّ `/sys/class/devfreq`
+     * لا يحمل `mali` (ولا `10300000.mali`) أصلًا، والبصمة تقول `no-gpu-provider`؛ بينما السائق
+     * نفسه مطبوع في dmesg (`Kernel DDK version r38p1` · `Probed as mali0`). وSamsung تنشر تحكّم
+     * الرسوميات في `/sys/kernel/gpu` بالكيلوهرتز: `gpu_min_clock` · `gpu_max_clock` · `gpu_clock`،
+     * مع `gpu_available_frequencies`/`gpu_freq_table` و`gpu_governor`. والسطح نفسه مستعمل في
+     * `binprofiles/src/chipsets/exynos.rs` و`NodeCatalog` من قبل، فليس مسارًا جديدًا بلا دليل.
+     */
+    private const val SAMSUNG_KERNEL_GPU = "/sys/kernel/gpu"
+
+    /**
+     * مرآة `devfreq` الخاصة بـMali على Samsung — تحت صنف `misc` لا تحت `/sys/class/devfreq`.
+     *
+     * والدليل من `archdaemon/.../PerAppKernel.c`: السائق يُنشر على
+     * `/sys/class/misc/mali0/device/devfreq/<node>` (والمسار البديل `/sys/class/devfreq/<node>`).
+     * فتُعدَّد هذه المرآة قبل السطح المخصّص: إن كانت تنشر `min_freq`/`max_freq` القياسية فهي
+     * الواجهة الأكمل، والسطح المخصّص يبقى احتياطًا لا مزوّدًا ثانيًا.
+     */
+    private const val SAMSUNG_MALI_DEVFREQ = "/sys/class/misc/mali0/device/devfreq"
+
     /** تردد الGPU الجاري كما تبلّغ به عقدة GED — أداة قياس لا مرجع كتابة. */
     private const val GED_CURRENT_FREQUENCY = "/sys/kernel/ged/hal/current_freqency"
+
+    /** عقدة ساعة Mali تحت الصنف `misc` — قياس احتياطي حين لا يُقرأ `cur_freq`/`gpu_clock`. */
+    private const val MALI_MISC_CLOCK = "/sys/class/misc/mali0/device/clock"
 
     /** مهلة إعادة قياس الساعة بعد تثبيت — انتقال `devfreq` قد يتأخّر عنها بقليل. */
     private const val PIN_CLOCK_RETRY_MS = 70L
@@ -108,6 +133,20 @@ object GpuHardwareBackend {
         val currentKey: String,
         val ladderKey: String,
         val evidence: String,
+        val family: Family = Family.QUALCOMM,
+        val displayName: String = "kgsl-3d0",
+        /** سلّم بديل تنشره بعض النوى بدل `available_frequencies` (Samsung: `gpu_freq_table`). */
+        val ladderFallbackKey: String? = null,
+        val governorKey: String = "governor",
+        val governorsKey: String = "available_governors",
+        val governorsFallbackKey: String? = null,
+        /**
+         * هل تُكتب حدود هذا السطح بأسماء مفاتيحه هو؟
+         *
+         * `false` لكوالكوم عن قصد: سطح `kgsl` لا ينشر `min_freq`/`max_freq` القياسيين، فبقيت
+         * الكتابة محصورة في السطح الأول كما كانت (FailClosed). وSamsung Exynos يكتبهما فعلًا
+         * (`gpu_min_clock`/`gpu_max_clock`)، فالسطح يعلنها صراحةً بدل تخمين أسماء. */
+        val writesRange: Boolean = false,
     )
 
     private val QUALCOMM_CLOCK_SURFACES = listOf(
@@ -131,6 +170,33 @@ object GpuHardwareBackend {
             evidence = "kgsl-class-surface",
         ),
     )
+
+    /**
+     * سطح Samsung Exynos — قراءةً وكتابةً بالكيلوهرتز.
+     *
+     * `gpu_available_frequencies` أو `gpu_freq_table` بحسب النواة (كلتاهما مرصودتان)، ودونهما
+     * لا يُقبل السطح مزوّدًا. والكتابة تبقى مشروطة بقراءة السلّم والوحدة: `inferFrequencyUnit`
+     * تسمّي الكيلوهرتز من القيم نفسها، فلا تُكتب قيمة بوحدة مخمّنة.
+     */
+    private val SAMSUNG_CLOCK_SURFACES = listOf(
+        ClockSurface(
+            base = SAMSUNG_KERNEL_GPU,
+            minKey = "gpu_min_clock",
+            maxKey = "gpu_max_clock",
+            currentKey = "gpu_clock",
+            ladderKey = "gpu_available_frequencies",
+            ladderFallbackKey = "gpu_freq_table",
+            governorKey = "gpu_governor",
+            governorsKey = "gpu_available_governor",
+            governorsFallbackKey = "gpu_available_governors",
+            evidence = "samsung-exynos-kernel-gpu-surface",
+            family = Family.MALI,
+            displayName = "mali-exynos",
+            writesRange = true,
+        ),
+    )
+
+    private val VENDOR_CLOCK_SURFACES = QUALCOMM_CLOCK_SURFACES + SAMSUNG_CLOCK_SURFACES
 
     /**
      * سبب الغياب حين **تُرصد** عُقَد رسومية ولا مزوّد بينها: كلها مراقبات عرض نطاق.
@@ -479,12 +545,17 @@ object GpuHardwareBackend {
      * والقيم لا تُمسّ: ما قرأه الرفيق يبقى كما هو. والذي يُقاس هنا هو ما لا تستطيع
      * لقطة أن تحمله — قدرة هذا السياق على الكتابة (`IO.writable` يمرّ بالجذر أيضًا).
      */
-    private fun Device.withWritabilityFrom(io: Io): Device = copy(
-        minWritable = io.writable("$path/min_freq"),
-        maxWritable = io.writable("$path/max_freq"),
-        governorWritable = io.writable("$path/governor"),
-        mtkLockWritable = mtkFixedIndexPath?.let(io::writable) == true,
-    )
+    private fun Device.withWritabilityFrom(io: Io): Device {
+        // والأسماء تُقرأ من [controlPaths] لا تُبنى بـ`min_freq` حرفيًّا: لقطة Samsung المتبنّاة
+        // كانت ستُقاس على عقدة غير موجودة فتُصنَّف «للقراءة فقط» وهي قابلة للكتابة.
+        val nodes = controlPaths(path)
+        return copy(
+            minWritable = io.writable(nodes.min),
+            maxWritable = io.writable(nodes.max),
+            governorWritable = io.writable(nodes.governor),
+            mtkLockWritable = mtkFixedIndexPath?.let(io::writable) == true,
+        )
+    }
 
     /** آخر نشر للقطة (ذاكرة العملية) — النشر كل ٥ دقائق لا كل دورة. */
     @Volatile private var lastSnapshotPublishMs = 0L
@@ -594,7 +665,7 @@ object GpuHardwareBackend {
         discoverCandidates(io).firstOrNull { it.device.path == path }?.let { return it.device }
         // والسطح البديل ليس تحت `devfreq`، فلا يجده المسح الأساسي — ويُعاد بناؤه بنفس قارئه
         // (لا يُعاد استعمال جهاز قديم: القيمة تُقاس في كل نداء كما في المسح العادي).
-        return qualcommClockFallback(io, onlyBase = path)?.device
+        return vendorClockFallback(io, onlyBase = path)?.device
     }
 
     fun effectiveFrequency(device: Device, io: Io = SystemIo): Long? =
@@ -703,7 +774,16 @@ object GpuHardwareBackend {
             device.frequencies.filter { it > 0L }.maxOrNull()?.times(device.frequencyUnit.hzMultiplier) ?: 0L
         }
         val upperHz = capabilityMaxHz.takeIf { it > 0L }?.times(2L) ?: 10_000_000_000L
-        for (path in listOf(GED_CURRENT_FREQUENCY, "${device.path}/cur_freq", "${device.path}/gpuclk")) {
+        // `gpuclk` يبقى احتياطًا لكوالكوم القديمة؛ والعقدة الحيّة تُسمّى من السطح نفسه
+        // (`gpu_clock` على Samsung) فلا يُقاس تردد الرسّام من عقدة غير موجودة.
+        val clockPaths = buildList {
+            add(GED_CURRENT_FREQUENCY)
+            add(controlPaths(device).current)
+            add("${device.path}/gpuclk")
+            // ولا تُسأل عقدة `misc` إلا على Mali: قراءة على كوالكوم رحلة جذر بلا معنى.
+            if (device.family == Family.MALI) add(MALI_MISC_CLOCK)
+        }
+        for (path in clockPaths) {
             val raw = readClockRaw(path, io) ?: continue
             if (raw <= 0L) continue
             val hz = magnitudeToHz(raw)
@@ -1048,7 +1128,7 @@ object GpuHardwareBackend {
         }
         var wrote = true
         if (touchesRange) wrote = writeRange(live, request.minFreq, request.maxFreq, io)
-        if (wrote && touchesGovernor) wrote = io.write("${live.path}/governor", request.governor)
+        if (wrote && touchesGovernor) wrote = io.write(controlPaths(live).governor, request.governor)
         val actual = refresh(live.path, io)
         // **التردد الثابت لا يكفيه صدى العقدة.** قد تُقبل كتابة `min == max` ويُقرأ المدى كما
         // طُلب بينما الساعة لم تتحرّك (حاكم `dummy` أو قمع خارجي). فيُقاس التردد فعلًا ويُرفض
@@ -1188,7 +1268,7 @@ object GpuHardwareBackend {
         }
         if (request.governor != null) {
             val governor = baseline.governor
-            restoredAll = if (governor == null) false else io.write("${live.path}/governor", governor) && restoredAll
+            restoredAll = if (governor == null) false else io.write(controlPaths(live).governor, governor) && restoredAll
         }
         // والفهرس الذي رفعناه مع السقف يُعاد معه: تراجعٌ يُبقي الجهاز مجمَّدًا على درجة كان قد
         // تحرّر منها **ليس** تراجعًا. ويُكتب فقط حين كان خط الأساس فهرسًا حقيقًّا.
@@ -1237,7 +1317,7 @@ object GpuHardwareBackend {
         }
         if (baseline.governor != null && live.governorWritable) {
             touched = true
-            restoredAll = io.write("${live.path}/governor", baseline.governor) && restoredAll
+            restoredAll = io.write(controlPaths(live).governor, baseline.governor) && restoredAll
         }
         if (!touched) return false
         val restored = refresh(baseline.devicePath, io) ?: return false
@@ -1316,10 +1396,10 @@ object GpuHardwareBackend {
         val names = io.listDirectories(ROOT)
         val candidates = names.mapNotNull { readCandidate(it, io) }.toMutableList()
         // ولا يُضاف سطح بديل حين يوجد مزوّد ساعة مقروء: الهدف سدّ نقص القراءة لا مضاعفة المالك.
-        val hasReadableClock = candidates.any {
-            it.device.role == NodeRole.GPU_CLOCK && it.device.unitTrusted && it.device.frequencies.isNotEmpty()
-        }
-        if (!hasReadableClock) qualcommClockFallback(io)?.let(candidates::add)
+        // والترتيب مقصود: مرآة Mali تحت `misc` أولًا (عقدة `devfreq` قياسية كاملة)، ثم سطح
+        // Samsung المخصّص (`/sys/kernel/gpu`) — وكلاهما لا يُضاف إن قرأ واحد قبله ساعةً موثوقة.
+        if (!hasReadableGpuClock(candidates)) candidates += samsungMaliDevfreqCandidates(io)
+        if (!hasReadableGpuClock(candidates)) vendorClockFallback(io)?.let(candidates::add)
         return Scan(
             candidates = candidates.sortedWith(
                 compareByDescending<Candidate> { it.score }.thenBy { it.device.name },
@@ -1329,41 +1409,79 @@ object GpuHardwareBackend {
     }
 
     /**
-     * يقرأ ساعة GPU من سطح كوالكوم البديل ([QUALCOMM_CLOCK_SURFACES]) — أو `null` إن لم يُقرأ شيء.
+     * بعد قراءة كل السطوح: هل بينها مزوّد ساعة **موثوق**؟ — حكم واحد يُستعمل في المسح والاختيار.
      *
-     * والأعمدة الستّة في **نداء واحد** كما في [readCandidate]؛ والوحدة تُستنتج من القيم نفسها
+     * ويفصل «سطح موجود ولا يُقرأ» عن «لا سطح»: الأول يُبقي البحث عن سطح آخر، والثاني ينتهي
+     * بـ`no-gpu-provider` كما كان. ولا يُعدّ الجهاز مزوّدًا بمجرد اسمه (وإلا صار للـGPU مالكين).
+     */
+    private fun hasReadableGpuClock(candidates: List<Candidate>): Boolean = candidates.any {
+        it.device.role == NodeRole.GPU_CLOCK && it.device.unitTrusted && it.device.frequencies.isNotEmpty()
+    }
+
+    /**
+     * مرآة `devfreq` الخاصة بـMali على Samsung — تُعدَّد ثم تُقرأ بقارئ `devfreq` نفسه.
+     *
+     * ولماذا لم تُضف إلى [MemoryUfsHardwareBackend]: هذه عقدة **رسوميات**، ومالكها هو هذا الملف
+     * (ADR-11). والمسح العام لا يراها لأنها تحت `misc` لا تحت `/sys/class/devfreq`.
+     */
+    private fun samsungMaliDevfreqCandidates(io: Io): List<Candidate> {
+        // الوجود أولًا: `listDirectories` على مسارٍ غائب رحلةُ جذر كاملة في كل مسح، وهذا
+        // المسح يعمل في نبضة اللوحة أيضًا. والغياب هنا متوقّع على نوى بلا مرآة `misc`.
+        if (!io.exists(SAMSUNG_MALI_DEVFREQ)) return emptyList()
+        return io.listDirectories(SAMSUNG_MALI_DEVFREQ)
+            .mapNotNull { readCandidateAt(SAMSUNG_MALI_DEVFREQ, it, io) }
+    }
+
+    /**
+     * يقرأ ساعة GPU من سطح بديل ([VENDOR_CLOCK_SURFACES]) — كوالكوم وSamsung — أو `null` إن لم يُقرأ شيء.
+     *
+     * والأعمدة في **نداء واحد** كما في [readCandidate]؛ والوحدة تُستنتج من القيم نفسها
      * ([inferFrequencyUnit]) ولا تُفترض: سطح بوحدة غامضة لا يُقبل مزوّدًا.
      *
      * ودلالة العائد كما في `readCandidate`: قيمة مقصوصة غير فارغة أو `null` — لا صفر ولا قيمة مخترعة.
      */
-    private fun qualcommClockFallback(io: Io, onlyBase: String? = null): Candidate? {
-        for (surface in QUALCOMM_CLOCK_SURFACES) {
+    private fun vendorClockFallback(io: Io, onlyBase: String? = null): Candidate? {
+        for (surface in VENDOR_CLOCK_SURFACES) {
             if (onlyBase != null && surface.base != onlyBase) continue
             if (!io.exists(surface.base)) continue
-            val paths = listOf(
+            val fixed = listOf(
                 "${surface.base}/${surface.minKey}",
                 "${surface.base}/${surface.maxKey}",
                 "${surface.base}/${surface.currentKey}",
-                "${surface.base}/${surface.ladderKey}",
-                "${surface.base}/governor",
-                "${surface.base}/available_governors",
             )
-            val reads = io.readMany(paths)
-            val frequencies = parseLongList(reads.getOrNull(3))
+            // السلّم قد يكون بأحد اسمين (Samsung: `gpu_available_frequencies` أو `gpu_freq_table`)
+            // والقائمة تُقرأ كاملةً في النداء نفسه، فلا رحلة إضافية للسطح الغائب.
+            val ladders = listOfNotNull(surface.ladderKey, surface.ladderFallbackKey)
+                .distinct().map { "${surface.base}/$it" }
+            val governorPath = "${surface.base}/${surface.governorKey}"
+            val governorsPaths = listOfNotNull(surface.governorsKey, surface.governorsFallbackKey)
+                .distinct().map { "${surface.base}/$it" }
+            val reads = io.readMany(fixed + ladders + listOf(governorPath) + governorsPaths)
+            val frequencies = ladders.indices.asSequence()
+                .mapNotNull { index -> parseLongList(reads.getOrNull(fixed.size + index)).takeIf { it.isNotEmpty() } }
+                .firstOrNull().orEmpty()
             val min = reads.getOrNull(0)?.trim()?.toLongOrNull()
             val max = reads.getOrNull(1)?.trim()?.toLongOrNull()
             val current = reads.getOrNull(2)?.trim()?.toLongOrNull()
-            val governor = reads.getOrNull(4)?.trim()?.takeIf(String::isNotBlank)
-            val governors = reads.getOrNull(5).orEmpty()
-                .split(Regex("\\s+")).filter(String::isNotBlank).distinct()
+            var cursor = fixed.size + ladders.size
+            val governor = reads.getOrNull(cursor)?.trim()?.takeIf(String::isNotBlank)
+            cursor += 1
+            val governors = governorsPaths.indices.asSequence()
+                .mapNotNull { reads.getOrNull(cursor + it) }
+                .flatMap { it.split(Regex("\\s+")).asSequence() }
+                .filter(String::isNotBlank).distinct().toList()
             if (frequencies.isEmpty() && min == null && max == null && current == null) continue
             val unit = inferFrequencyUnit(frequencies + listOfNotNull(min, max, current))
             if (unit == FrequencyUnit.AMBIGUOUS) continue
+            val standardRange = surface.minKey == "min_freq" && surface.maxKey == "max_freq"
             val evidence = buildList {
-                add("qualcomm-gpu-identity")
+                add(if (surface.family == Family.QUALCOMM) "qualcomm-gpu-identity" else "samsung-gpu-identity")
                 add("role-${NodeRole.GPU_CLOCK.token}")
                 add(surface.evidence)
-                add("clocks-read-from-kgsl-mirror")
+                add(
+                    if (surface.family == Family.QUALCOMM) "clocks-read-from-kgsl-mirror"
+                    else "clocks-read-from-vendor-gpu-surface",
+                )
                 if (min != null && max != null) add("live-range")
                 if (governor != null) add("live-governor")
                 if (frequencies.isNotEmpty()) add("devfreq-opp-table")
@@ -1372,22 +1490,20 @@ object GpuHardwareBackend {
             }
             val device = Device(
                 path = surface.base,
-                name = "kgsl-3d0",
+                name = surface.displayName,
                 governor = governor,
                 governors = governors,
                 minFreq = min,
                 maxFreq = max,
                 currentFreq = current,
                 frequencies = frequencies,
-                family = Family.QUALCOMM,
-                loadPercent = readLoad(surface.base, Family.QUALCOMM, io),
+                family = surface.family,
+                loadPercent = readLoad(surface.base, surface.family, io),
                 thermalC = readGpuThermal(io),
                 frequencyUnit = unit,
-                minWritable = io.writable("${surface.base}/${surface.minKey}") &&
-                    surface.minKey == "min_freq",
-                maxWritable = io.writable("${surface.base}/${surface.maxKey}") &&
-                    surface.maxKey == "max_freq",
-                governorWritable = governor != null && io.writable("${surface.base}/governor"),
+                minWritable = (standardRange || surface.writesRange) && io.writable(fixed[0]),
+                maxWritable = (standardRange || surface.writesRange) && io.writable(fixed[1]),
+                governorWritable = governor != null && io.writable(governorPath),
                 evidence = evidence,
                 // السطح البديل نفسه هو مصدر السلّم، فلا كتالوج ثانٍ هنا.
                 nodeFrequencies = frequencies,
@@ -1396,6 +1512,33 @@ object GpuHardwareBackend {
         }
         return null
     }
+
+    /**
+     * أسماء عُقَد التحكّم الفعلية لسطح — لا تفترض `min_freq`/`cur_freq` على كل مزوّد.
+     *
+     * **العطب المقيس:** Samsung Exynos ينشر `gpu_min_clock`/`gpu_max_clock`/`gpu_clock`، بينما
+     * كل كاتب في هذا الملف كان يبني `${device.path}/min_freq` حرفيًّا. فيُختار المزوّد للقراءة ثم
+     * تفشل الكتابة والقياس على عقدة غير موجودة — أو يُقرأ الحمل/السقف من `devfreq` لا يملكه الجهاز.
+     * فالمسارات هنا مصدر واحد يقرأه كل من يكتب أو يقيس.
+     */
+    data class ControlPaths(val min: String, val max: String, val current: String, val governor: String)
+
+    fun controlPaths(devicePath: String): ControlPaths = when (devicePath) {
+        SAMSUNG_KERNEL_GPU -> ControlPaths(
+            min = "$SAMSUNG_KERNEL_GPU/gpu_min_clock",
+            max = "$SAMSUNG_KERNEL_GPU/gpu_max_clock",
+            current = "$SAMSUNG_KERNEL_GPU/gpu_clock",
+            governor = "$SAMSUNG_KERNEL_GPU/gpu_governor",
+        )
+        else -> ControlPaths(
+            min = "$devicePath/min_freq",
+            max = "$devicePath/max_freq",
+            current = "$devicePath/cur_freq",
+            governor = "$devicePath/governor",
+        )
+    }
+
+    fun controlPaths(device: Device): ControlPaths = controlPaths(device.path)
 
     /**
      * البوابة الأولى: هل العقدة من **عائلة الرسوميات** أصلًا؟ وما ليس منها لا يُرشَّح ولا يُسمّى
@@ -1458,8 +1601,15 @@ object GpuHardwareBackend {
         identityScore + (if (frequencies.isNotEmpty()) 20 else 0) + (if (current != null) 5 else 0) +
             (if (mtkLockPath != null) 10 else 0)
 
-    private fun readCandidate(name: String, io: Io): Candidate? {
-        val path = "$ROOT/$name"
+    private fun readCandidate(name: String, io: Io): Candidate? = readCandidateAt(ROOT, name, io)
+
+    /**
+     * قارئ العقدة الواحدة مع **جذرها** — لأن Mali على Samsung يظهر تحت `misc`.
+     *
+     * والجسم هو نفسه بلا سطر: `path` هو الفرق الوحيد، فلا يُنسخ قارئ ثانٍ يتباعد عن الأول.
+     */
+    private fun readCandidateAt(root: String, name: String, io: Io): Candidate? {
+        val path = "$root/$name"
         val deviceName = io.read("$path/device_name").orEmpty()
         val descriptor = descriptorOf(name, deviceName, path)
         // البوابة الأولى: **عائلة الرسوميات** — ما ليس منها لا يُرشَّح أصلًا (ولا يُعرض باسم GPU
@@ -1633,7 +1783,12 @@ object GpuHardwareBackend {
             add("$path/load")
             add("$path/device/load")
             if (family == Family.QUALCOMM) add("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage")
-            if (family == Family.MALI) add("/sys/module/ged/parameters/gpu_idle")
+            if (family == Family.MALI) {
+                // Samsung Exynos ينشر `gpu_busy` تحت `/sys/kernel/gpu`، ولا ينشر `load`.
+                add("$path/gpu_busy")
+                if (path != SAMSUNG_KERNEL_GPU) add("$SAMSUNG_KERNEL_GPU/gpu_busy")
+                add("/sys/module/ged/parameters/gpu_idle")
+            }
         }
         // الدفعة الواحدة تحلّ محلّ السلسلة: كانت العقدة تُسأل، فإن لم تُجب تُسأل التالية — والآن
         // تُقرأ كلّها في نداء واحد ثم **يُختار أوّل قيمة تُحلَّل** بالترتيب نفسه. والعقد التي لا
@@ -1692,9 +1847,11 @@ object GpuHardwareBackend {
     }
 
     private fun writeRangeRaw(device: Device, min: Long, max: Long, io: Io): Boolean {
+        val nodes = controlPaths(device)
         for (field in rangeWriteOrder(device.maxFreq, min, max)) {
             val value = if (field == "min") min else max
-            if (!io.write("${device.path}/${field}_freq", value.toString())) return false
+            val path = if (field == "min") nodes.min else nodes.max
+            if (!io.write(path, value.toString())) return false
         }
         return true
     }

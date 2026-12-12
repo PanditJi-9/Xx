@@ -210,9 +210,10 @@ object HardwareCapabilityResolver {
             FeatureCapability(HardwareFeature.GPU_BOOST, AccessLevel.NONE, "not-proven", emptyList()),
         )
 
-        val governorPaths = listOf("${device.path}/governor").filter(RootFileAccess::exists)
-        val frequencyPaths = listOf("${device.path}/min_freq", "${device.path}/max_freq")
-            .filter(RootFileAccess::exists)
+        // المسارات من مالك العقدة نفسه، فلا تُوصف قدرة Samsung على عقدة `devfreq` لا يملكها.
+        val control = GpuHardwareBackend.controlPaths(device)
+        val governorPaths = listOf(control.governor).filter(RootFileAccess::exists)
+        val frequencyPaths = listOf(control.min, control.max).filter(RootFileAccess::exists)
         val governorAccess = when {
             device.governorWritable -> AccessLevel.READ_WRITE
             device.governor != null || device.governors.isNotEmpty() -> AccessLevel.READ_ONLY

@@ -574,9 +574,10 @@ class TweakViewModel : ViewModel() {
     }
 
     fun updateFstrim(checked: Boolean) {
-        fstrimState = checked
         viewModelScope.launch(Dispatchers.IO) {
             PropertyUtils.set(MaxManagerProps.Conf.FSTRIM, if (checked) "1" else "0")
+            // الخاصية هي مصدر الحقيقة؛ لا تُعرض الحالة المطلوبة إن لم تُكتب.
+            fstrimState = PropertyUtils.get(MaxManagerProps.Conf.FSTRIM) == "1"
         }
     }
 

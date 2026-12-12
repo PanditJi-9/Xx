@@ -102,12 +102,12 @@ object AudioApplyVerification {
 
     private fun mismatchDetail(attempt: AudioApplyAttempt): String {
         val actual = attempt.actual ?: return "${attempt.kind.token} readback unreadable"
-        val index = attempt.intended.indices.firstOrNull { actual.getOrNull(it) != attempt.intended[it] }
-        val detail = if (index == null) {
-            "expected ${attempt.intended.size} values got ${actual.size}"
-        } else {
-            "index $index expected ${attempt.intended[index]} got ${actual.getOrNull(index)}"
+        // الفرق في العدد يُقال كعددٍ أولًا: «توقّعنا ٣ وقرأنا ٢» أصدق من «index 2 … got null»,
+        // لأنّ المؤثّر لم يُرجع قيمة غائبة بل أرجع قائمة أقصر.
+        if (actual.size != attempt.intended.size) {
+            return "${attempt.kind.token} mismatch: expected ${attempt.intended.size} values got ${actual.size}"
         }
-        return "${attempt.kind.token} mismatch: $detail"
+        val index = attempt.intended.indices.first { actual[it] != attempt.intended[it] }
+        return "${attempt.kind.token} mismatch: index $index expected ${attempt.intended[index]} got ${actual[index]}"
     }
 }

@@ -159,9 +159,13 @@ object PerAppRecoveryStore {
             if (value.isNotBlank()) ok = RootFileAccess.write("$path/scaling_governor", value) && ok
         }
         if (state.gpuNode.isNotBlank()) {
-            if (state.gpuMin.isNotBlank()) ok = RootFileAccess.write("${state.gpuNode}/min_freq", state.gpuMin) && ok
-            if (state.gpuMax.isNotBlank()) ok = RootFileAccess.write("${state.gpuNode}/max_freq", state.gpuMax) && ok
-            if (state.gpuGovernor.isNotBlank()) ok = RootFileAccess.write("${state.gpuNode}/governor", state.gpuGovernor) && ok
+            // الأسماء من مالك GPU لا تُبنى بـ`min_freq` حرفيًّا: على Samsung Exynos العقدة
+            // `gpu_min_clock`/`gpu_max_clock`، واستعادةٌ إلى أسماء غير موجودة تترك التردد كما هو
+            // وتُعلن فشلًا — أو أسوأ: تُبلّغ نجاحًا وهي لم تكتب.
+            val nodes = GpuHardwareBackend.controlPaths(state.gpuNode)
+            if (state.gpuMin.isNotBlank()) ok = RootFileAccess.write(nodes.min, state.gpuMin) && ok
+            if (state.gpuMax.isNotBlank()) ok = RootFileAccess.write(nodes.max, state.gpuMax) && ok
+            if (state.gpuGovernor.isNotBlank()) ok = RootFileAccess.write(nodes.governor, state.gpuGovernor) && ok
         }
         // Best-effort restoration of non-sysfs knobs captured by AppMonitor.
         // These are deliberately allow-listed; the recovery journal must never

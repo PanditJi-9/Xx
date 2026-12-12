@@ -271,9 +271,10 @@ object PanelClockReader {
     /** العقد الحيّة الثلاث (`cur_freq` و`max_freq` وقفل OPP إن وُجد) في نداء واحد لا اكتشافًا كاملًا. */
     private fun readGpuLive(d: GpuHardwareBackend.Device): GpuLiveRead.Live {
         val lockPath = d.mtkFixedIndexPath
+        val control = GpuHardwareBackend.controlPaths(d)
         val nodes = ArrayList<String>(3)
-        nodes.add("${d.path}/cur_freq")
-        nodes.add("${d.path}/max_freq")
+        nodes.add(control.current)
+        nodes.add(control.max)
         if (lockPath != null) nodes.add(lockPath)
         val raw = RootFileAccess.readMany(nodes)
         return GpuLiveRead.derive(

@@ -76,8 +76,14 @@ object GpuLiveRead {
         add("${device.path}/load")
         add("${device.path}/device/load")
         if (device.family == GpuHardwareBackend.Family.QUALCOMM) add("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage")
-        if (device.family == GpuHardwareBackend.Family.MALI) add("/sys/module/ged/parameters/gpu_idle")
-    }
+        if (device.family == GpuHardwareBackend.Family.MALI) {
+            // Samsung Exynos ينشر النسبة في `/sys/kernel/gpu/gpu_busy`؛ ومسار GED يبقى ثانيًا
+            // لأن بعض نوى Mali لا تنشر الأول. وكلاهما قراءة فقط، والمجهول يبقى `null`.
+            add("${device.path}/gpu_busy")
+            add("/sys/kernel/gpu/gpu_busy")
+            add("/sys/module/ged/parameters/gpu_idle")
+        }
+    }.distinct()
 
     /** نسبة الحمل 0..100 من نص عقدة؛ `gpu_idle` معكوسة (خمول لا انشغال). المجهول `null`. */
     fun loadPercent(path: String, raw: String?): Int? {

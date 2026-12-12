@@ -11,23 +11,26 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * **حارس الباب — لا حارس الشكل.**
+ * **حارس مسار الأنماط بعد استعادة واجهة v4.0.**
  *
- * العطب الذي وُلد هذا الملفّ لأجله مقيس: `AudioSoundPresetsSection` (٢٨٠ سطرًا) و`AudioPresetController`
- * و`applySoundPreset`/`compareSound`/`diagnoseSound` كانت كلّها مُصرَّفة في الشجرة، ولا نداء واحد لها من
- * الشاشة — فقدرةٌ كاملة بلا باب. والبناء يمرّ، والاختبارات تمرّ، والمستخدم لا يرى شيئًا.
+ * قسم الأنماط الكبير لم يكن في v4.0، فأُغلق بمفتاح `SHOW_SOUND_PRESETS` بدل حذف كوده. ويبقى
+ * هذا الحارس ليثبت أنّ المفتاح مقفل، وأنّ كود القسم ما زال موصولًا بالـViewModel (لا يُحذف
+ * صامتًا)، وأنّ شرائح المعادل الظاهرة تكتب عبر المحكِّم لا عبر `AudioEffectService` مباشرةً.
  *
- * فلا يكفي أن تُوجد الدالّة: يجب أن تُنادى من الشاشة، وثلاثتها. وهذا ما يُقاس هنا على نصّ الشاشة، لأنّ
- * الحارس النصّيّ هو الوسيلة الوحيدة المتاحة بلا جهاز.
+ * الحارس النصّيّ هو الوسيلة المتاحة بلا جهاز؛ ولا يدّعي أنه يرى الشاشة.
  */
 class AudioStudioWiringTest {
 
     @Test
-    fun `the sound presets section is mounted on the studio screen`() {
+    fun `the v4 studio hides the sound presets section behind its switch`() {
         val source = screenSource() ?: return
         assertTrue(
-            "AudioSoundPresetsSection must be called from the studio screen, not only declared",
-            source.contains("AudioSoundPresetsSection("),
+            "the v4.0 layout must keep the added section switched off",
+            source.contains("private const val SHOW_SOUND_PRESETS = false"),
+        )
+        assertTrue(
+            "the section must remain behind its switch, not be silently deleted",
+            source.contains("if (SHOW_SOUND_PRESETS) {\n        AudioSoundPresetsSection("),
         )
     }
 
@@ -43,7 +46,7 @@ class AudioStudioWiringTest {
     }
 
     @Test
-    fun `the presets are offered before the manual knobs`() {
+    fun `the gated presets remain before the manual knobs in source`() {
         val source = screenSource() ?: return
         val presets = source.indexOf("AudioSoundPresetsSection(")
         val knobs = source.indexOf("CyberCurveEqualizer(")

@@ -167,6 +167,7 @@ fun DisplayStudioScreen(
                                         title = stringResource(R.string.display_animation_scale_title),
                                         items = DisplayStudioViewModel.ANIMATION_SCALE_PRESETS.map(::formatAnimationScale),
                                         selectedIndex = animIndex,
+                                        enabled = !viewModel.animationScaleBusy,
                                         onItemSelected = { viewModel.updateAnimationScale(DisplayStudioViewModel.ANIMATION_SCALE_PRESETS[it]) }
                                     )
                                 },
@@ -246,6 +247,14 @@ fun DisplayStudioScreen(
                                 }
                             )
                         )
+                        if (viewModel.animationScaleFailed) {
+                            Text(
+                                text = stringResource(R.string.display_animation_scale_failed),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = nd.max.ui.design.MaxSpace.md)
+                            )
+                        }
                     }
 
                     item { TweaksSectionTitle(stringResource(R.string.display_controls_title)) }

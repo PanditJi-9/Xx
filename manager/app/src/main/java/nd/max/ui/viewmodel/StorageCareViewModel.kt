@@ -72,6 +72,8 @@ import nd.max.ui.util.StorageCareCache
 import nd.max.ui.util.StorageCareCategory
 import nd.max.ui.util.StorageCareEngine
 import nd.max.ui.util.StorageCareModel
+import nd.max.ui.util.StorageCleanHistoryStore
+import nd.max.ui.util.StorageCleanRun
 import nd.max.ui.util.StorageScanResult
 import nd.max.ui.util.StorageUtil
 import javax.inject.Inject
@@ -136,8 +138,13 @@ data class StorageCareUiState(
     val folderScan: FolderScan? = null,
     /** قياس المجلدات فشل (لا `du` · لا قراءة) — يفرّق عن «لا مجلدات». */
     val foldersFailed: Boolean = false,
+    /** آخر جولات التنظيف المحفوظة — الأحدث أولًا، وبلا أكثر من عشرين. */
+    val history: List<StorageCleanRun> = emptyList(),
 ) {
     val totalBytes: Long get() = StorageCareModel.total(selection, measurements).bytes
+
+    /** آخر جولة تنظيف، أو `null` إن لم تُسجَّل بعد. */
+    val lastClean: StorageCleanRun? get() = history.firstOrNull()
 
     val totalIsPartial: Boolean get() = StorageCareModel.total(selection, measurements).hasUnmeasured
 
@@ -161,6 +168,9 @@ class StorageCareViewModel @Inject constructor(
 
     private val context = application.applicationContext
 
+    /** سجلّ صغير في SharedPreferences — قراءته متزامنة ولا تحتاج IO. */
+    private val historyStore = StorageCleanHistoryStore(context)
+
     /** قفل تحديثات الحالة: جولات القياس تنشر من عدة خيوط IO في آنٍ واحد. */
     private val lock = Any()
 
@@ -178,7 +188,7 @@ class StorageCareViewModel @Inject constructor(
     /** مقبض المسح الجاري — الإيقاف يمرّ من هنا. */
     private var scanJob: Job? = null
 
-    private val _state = MutableStateFlow(StorageCareUiState())
+    private val _state = MutableStateFlow(StorageCareUiState(history = historyStore.load()))
     val state: StateFlow<StorageCareUiState> = _state.asStateFlow()
 
     init {
@@ -214,6 +224,8 @@ class StorageCareViewModel @Inject constructor(
     fun measureAll(force: Boolean = false) {
         val current = _state.value
         if (current.cleaning) return
+        // جولة جارية: نداء ثانٍ (تركيب + عودة) لا يفتح جولة موازية تُهدر القراءة نفسها.
+        if (current.measuring && !force) return
         val root = rootAvailable()
         if (!force) {
             val cached = StorageCareCache.load()
@@ -321,9 +333,19 @@ class StorageCareViewModel @Inject constructor(
         }
     }
 
-    /** إعادة الاختيار إلى المجموعة الآمنة (الكاش وبقايا المُزالة والصور المصغّرة والسجلات). */
+    /**
+     * إعادة الاختيار إلى المجموعة الآمنة **المرئية عند الطبقة الحالية** — فما لا يُعرض
+     * لا يدخل العدّ ولا الدفعة.
+     */
     fun selectSafe() {
-        mutate { it.copy(selection = StorageCareModel.safeSelection()) }
+        val root = rootAvailable()
+        mutate { state ->
+            state.copy(
+                selection = StorageCareModel.safeSelection()
+                    .filter { StorageCareModel.visibleAt(root, it) }
+                    .toSet(),
+            )
+        }
     }
 
     /**
@@ -338,15 +360,24 @@ class StorageCareViewModel @Inject constructor(
         mutate { it.copy(cleaning = true, lastOutcomes = emptyList()) }
         viewModelScope.launch {
             val root = rootAvailable()
+            val categories = current.selection.toList()
             val outcomes = withContext(Dispatchers.IO) {
-                current.selection.map { category ->
+                categories.map { category ->
                     val before: CleanMeasurement? = current.measurements.of(category)
                     StorageCareEngine.clean(context, category, before, root)
                 }
             }
+            // السجلّ يُكتب قبل إعادة القياس: الرقم هو فرق «قبل/بعد» الذي قاسه المحرّك.
+            recordHistory(categories, outcomes)
             // الذاكرة تُبطَل قبل إعادة القياس: ما فيها يصف شجرة لم تعد قائمة.
             StorageCareCache.invalidate()
-            mutate { it.copy(cleaning = false, lastOutcomes = outcomes) }
+            mutate {
+                it.copy(
+                    cleaning = false,
+                    lastOutcomes = outcomes,
+                    history = historyStore.load(),
+                )
+            }
             // وإعادة القياس بعد الحذف: الصفوف تعرض ما بقي، لا ما كان.
             measureAll(force = true)
         }
@@ -415,6 +446,7 @@ class StorageCareViewModel @Inject constructor(
             val after = withContext(Dispatchers.IO) {
                 StorageCareEngine.measure(context, category, root)
             }
+            recordHistory(listOf(category), listOf(outcome))
             mutate { state ->
                 state.copy(
                     cleaning = false,
@@ -424,6 +456,7 @@ class StorageCareViewModel @Inject constructor(
                     categorySheet = state.categorySheet
                         ?.takeIf { it.category == category }
                         ?.copy(cleaning = false, outcome = outcome),
+                    history = historyStore.load(),
                 )
             }
             // والسرد يُعاد قراءته ليصف ما بقي: قائمة كاشٍ مُسحت لا تبقى كما كانت.
@@ -559,6 +592,31 @@ class StorageCareViewModel @Inject constructor(
         scanJob?.cancel()
         scanJob = null
         mutate { it.copy(scanning = false, scanProgress = 0) }
+    }
+
+    /**
+     * يُسجّل جولة تنظيف من النتائج المنفَّذة وحدها — والفاشلة لا تُكتب كأنها جرت.
+     *
+     * والترتيب مقصود: `categories` و`outcomes` متوازيان من نداء الحذف نفسه، و`zip`
+     * يحفظ التوازي؛ فئة فشلت لا تدخل السجلّ أصلًا.
+     */
+    private fun recordHistory(categories: List<StorageCareCategory>, outcomes: List<CleanOutcome>) {
+        val executed = categories.zip(outcomes).filter { it.second.executed }
+        if (executed.isEmpty()) return
+        historyStore.record(
+            StorageCleanRun(
+                atMs = System.currentTimeMillis(),
+                freedBytes = executed.sumOf { it.second.freedBytes },
+                categories = executed.map { it.first },
+                verified = executed.all { it.second.verified },
+            ),
+        )
+    }
+
+    /** يمحو سجلّ الجولات وحده — لا يمسّ قياسًا ولا ملفًّا. */
+    fun clearHistory() {
+        historyStore.clear()
+        mutate { it.copy(history = emptyList()) }
     }
 
     /**

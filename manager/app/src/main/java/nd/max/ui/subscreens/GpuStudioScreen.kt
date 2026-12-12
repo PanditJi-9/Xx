@@ -114,6 +114,15 @@ import nd.max.ui.viewmodel.GpuStudioUiState
 import nd.max.ui.viewmodel.GpuStudioViewModel
 import kotlin.math.roundToInt
 
+/**
+ * أمر المالك (2026-12-11): استعادة واجهة GPU كما في v4.0.
+ *
+ * أقسام أُضيفت بعد v4.0 (وقت الحالة · أقصى تردد متاح · استعادة افتراضي المنصّة) تبقى
+ * في الشجرة خلف هذا المفتاح ولا تُعرض. أمّا إصلاحات السلامة — بوابة المخاطر، والتحقّق
+ * بعد الكتابة، وسلّم العقدة القابلة للكتابة — فليست داخله، ولا تعود إلى نسخة v4.0.
+ */
+private const val SHOW_POST_V4_SECTIONS = false
+
 /** The three smart intents, in the order they are offered. Labels live in strings. */
 /**
  * نيّة قابلة للاختيار. و`mode = null` معناها **افتراضي**: لا طلب جديد، بل عودة إلى ما كان
@@ -218,8 +227,10 @@ fun GpuStudioScreen(
         }
 
         item(key = "gpu_intents") { GpuIntents(state, viewModel) }
-        // جدول الوقت في الحالة: يظهر فقط لمزوّد تنشره نواته — لا قسم ولا بطاقة لغيره (§0.8).
-        item(key = "gpu_state") { GpuStateShares(state) }
+        // جدول الوقت في الحالة: أُضيف بعد v4.0، ويبقى خلف مفتاح الاستعادة.
+        if (SHOW_POST_V4_SECTIONS) {
+            item(key = "gpu_state") { GpuStateShares(state) }
+        }
         // اللوحة تحت النوايا ما لم يكن المختبر مفتوحًا — وعندها تنتقل تحته،
         // فلا تظهر مرّتين ولا تخرج عن نطاق النظر.
         if (!labExpanded) item(key = "gpu_review") { GpuReview(state, viewModel) }
@@ -275,18 +286,15 @@ private fun GpuHero(
         // المستخدم جوابًا فوريًا عن «ماذا يفعل GPU الآن؟» بدل ستة أسطر متساوية الأهمية.
         // الحدّان الديناميكيان مُسمّيان صراحةً تحت التردد الحيّ: ما يُسمح به الرسّام الآن.
         val window = GpuFrequencyWindow.of(device)
-        // طلب المالك (٢٠٢٦-١١-٢٦): الرقم الكبير تحت «التردد الحالي» يعرض **الحد الأقصى
-        // الديناميكي** (`scaling_max_freq`/`max_freq`) لا القراءة اللحظية التي كانت تهبط
-        // إلى أدنى درجة عند الخمول فتُقرأ كأنها الحد الأدنى. المقاس اللحظي ما زال في
-        // `state.liveMhz` ولم يُحذف. وغياب الحد يُعرض شرطة لا رقمًا بديلًا (ADR-07).
-        val shownMhz = window.dynamicMaxMhz
+        // v4.0: التردد الحالي = السقف الديناميكي الحيّ، فإن لم يُقرأ فالقراءة الجارية.
+        // لا رقم مختلق عند غياب الاثنين؛ والشرطة وحدها تقول «غير مقروء» (ADR-07).
+        val shownMhz = window.dynamicMaxMhz ?: GpuHardwareBackend.frequencyMHz(device, device.currentFreq)?.toInt()
         MaxMetricReadout(
             metric = MaxMetric(
                 label = stringResource(R.string.max_gpu_live_frequency),
                 value = shownMhz?.toString(),
                 unit = "MHz",
                 trust = if (shownMhz != null) MaxDataTrust.Live else MaxDataTrust.Unreadable,
-                // العقدة التي قُرئ منها الحد الديناميكي فعلًا، لا عقدة القياس اللحظي.
                 source = device.path,
             ),
             size = MaxMetricSize.Large,
@@ -353,18 +361,18 @@ private fun GpuHero(
 
         MaxGroupDivider()
         Column {
-            // **أقصى تردد متاح** سطرٌ مستقلّ موسوم: قدرة العتاد كما يعلنها كتالوج OPP، لا
-            // السقف الحيّ الذي يقرأه السطر التالي. وكان الرقمان في سطر واحد «قدرة العتاد
-            // 260 – 1300» فيُقرأ الأقصى جزءًا من المدى ولا يُرى جوابًا مباشرًا لسؤال المستخدم.
-            MaxMetricLine(
-                MaxMetric(
-                    label = stringResource(R.string.max_gpu_max_available),
-                    value = window.capabilityMaxMhz?.toString(),
-                    unit = "MHz",
-                    trust = if (window.capabilityMaxMhz != null) MaxDataTrust.Snapshot else MaxDataTrust.Unreadable,
-                    source = device.path,
+            // أُضيف بعد v4.0، ويبقى خلف مفتاح الاستعادة.
+            if (SHOW_POST_V4_SECTIONS) {
+                MaxMetricLine(
+                    MaxMetric(
+                        label = stringResource(R.string.max_gpu_max_available),
+                        value = window.capabilityMaxMhz?.toString(),
+                        unit = "MHz",
+                        trust = if (window.capabilityMaxMhz != null) MaxDataTrust.Snapshot else MaxDataTrust.Unreadable,
+                        source = device.path,
+                    )
                 )
-            )
+            }
             MaxMetricLine(
                 MaxMetric(
                     label = stringResource(R.string.max_gpu_range_label),
@@ -773,20 +781,18 @@ private fun GpuAdvancedLab(
             )
         }
 
-        // «استعادة افتراضي المنصّة» تعيش هنا لا في صفّ «افتراضي (حالة البداية)»: ذاك
-        // يستعيد لقطة الجلسة، وقد تكون هي نفسها قفلًا قديمًا. وهذه تذهب إلى العتاد:
-        // تحرّر فهرس OPP الثابت وترجع المدى المعلن وتمحو المحفوظ الذي يُعاد كل إقلاع.
-        // وتظهر ولو لم يكن هناك طلب مُجهَّز، لأن الحاجة إليها تكون بعد تراكم أثر جلسات
-        // سابقة — لا أثناء مراجعة تغيير جديد.
-        MaxGroupDivider()
-        MaxRow(
-            title = stringResource(R.string.max_gpu_reset_defaults),
-            subtitle = stringResource(R.string.max_gpu_reset_defaults_desc),
-            icon = Icons.Rounded.Restore,
-            iconTone = MaxTone.Neutral,
-            enabled = !state.applying,
-            onClick = vm::resetToDefaults,
-        )
+        // «استعادة افتراضي المنصّة» أُضيفت بعد v4.0، وتبقى خلف مفتاح الاستعادة.
+        if (SHOW_POST_V4_SECTIONS) {
+            MaxGroupDivider()
+            MaxRow(
+                title = stringResource(R.string.max_gpu_reset_defaults),
+                subtitle = stringResource(R.string.max_gpu_reset_defaults_desc),
+                icon = Icons.Rounded.Restore,
+                iconTone = MaxTone.Neutral,
+                enabled = !state.applying,
+                onClick = vm::resetToDefaults,
+            )
+        }
     }
 }
 
