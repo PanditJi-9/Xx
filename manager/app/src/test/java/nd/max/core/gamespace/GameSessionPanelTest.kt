@@ -118,12 +118,33 @@ class GameSessionPanelTest {
         assertNull(nextRefreshRate(60, emptyList()))
     }
 
-    @Test fun theServiceStaysArmedWhileAnyGameIsEnabled() {
+    @Test fun theServiceStaysArmedUnlessIdleIsConfirmedAndRearmIsPossible() {
         // لا لعبة مُفعَّلة ⟹ لا خدمة، سواء أمامية كانت اللعبة أم لا.
         assertEquals(PanelLifetime.Stop, panelServiceLifetime(emptySet()))
-        // لعبة مُفعَّلة واحدة تكفي: لم نرَها بعد، أو رأيناها ثم غادرت. الخدمة تبقى تراقب.
+        // لعبة مُفعَّلة واحدة تكفي: لم نرَها بعد، أو رأيناها ثم غادرت. الخدمة تبقى تراقب
+        // ما دام لا دليلَ خمول، أو لا رفيقَ جذريًّا يعيد تشغيلها عند فتح اللعبة.
         assertEquals(PanelLifetime.Continue, panelServiceLifetime(setOf("com.game.one")))
         assertEquals(PanelLifetime.Continue, panelServiceLifetime(setOf("com.game.one", "com.game.two")))
+        // اللعبة أمامية: لا إيقاف أبدًا، ولو تأكّد الخمول خطأً.
+        assertEquals(
+            PanelLifetime.Continue,
+            panelServiceLifetime(setOf("com.game.one"), gameInFront = true, canRearm = true, idleConfirmed = true),
+        )
+        // خمول مقروء لكن لا رفيقَ يعيد التشغيل: الإيقاف يفقد اللوحة عند فتح اللعبة، فتبقى الخدمة.
+        assertEquals(
+            PanelLifetime.Continue,
+            panelServiceLifetime(setOf("com.game.one"), canRearm = false, idleConfirmed = true),
+        )
+        // خمول غير مؤكَّد بعد (قراءة مجهولة أو شاشة مطفأة أو أقلّ من المهلة): لا إيقاف.
+        assertEquals(
+            PanelLifetime.Continue,
+            panelServiceLifetime(setOf("com.game.one"), canRearm = true, idleConfirmed = false),
+        )
+        // خمول مؤكَّد + رفيق حيّ: الإيقاف هو المطلوب (وهو ما يُزيل إشعار الخمول).
+        assertEquals(
+            PanelLifetime.Stop,
+            panelServiceLifetime(setOf("com.game.one"), canRearm = true, idleConfirmed = true),
+        )
     }
 
     @Test fun thePollSlowsWhenNothingIsDrawnAndStopsWithTheScreen() {

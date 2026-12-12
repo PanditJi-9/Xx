@@ -34,6 +34,8 @@ import nd.max.core.hardware.SharedHardwareOwnershipStore
 import nd.max.core.hardware.TouchControlBackend
 import nd.max.core.maxai.MaxAiEngine
 import nd.max.core.gamespace.GameProfileRepository
+import nd.max.core.daemon.CompanionLiveness
+import nd.max.core.daemon.RootShellDaemonIo
 import nd.max.core.privilege.AccessFilterStore
 import nd.max.core.privilege.ExecutionModeRules
 import nd.max.core.privilege.ExecutionModeStore
@@ -41,6 +43,7 @@ import nd.max.core.privilege.ShizukuGateway
 import nd.max.core.gamespace.SidePanelArmedStore
 import nd.max.service.GamePanelService
 import nd.max.ui.util.GamePanelPrefs
+import nd.max.ui.util.CrosshairPrefs
 import nd.max.ui.settings.AppLanguage
 
 /**
@@ -165,16 +168,22 @@ class MaxManagerApplication : Application() {
                 .apply { isDaemon = true }
                 .start()
         }
-        // **ولوحة مساحة الألعاب تُشغَّل هنا إن كانت هناك لعبة مُفعَّلة واحدة على الأقل.** وهذه النقطة تُبلغ
-        // في كل مرة تبدأ فيها عملية التطبيق: من واجهته، أو بعد إعادة تشغيل الجهاز أو تحديثه (`ModuleWatchReceiver`).
-        // والخدمة لا تُوقف نفسها ما بقيت لعبة مُفعَّلة (`GamePanelService.ensureRunning` تشرح الشرط).
+        // **ولوحة مساحة الألعاب لا تُشغَّل هنا إلّا إن لم يكن للرفيق الجذريّ حياة.**
+        //
+        // وكانت تُشغَّل في كل قيام عملية، فظهر إشعارها الدائم فوق أي تطبيق حتّى بلا لعبة أمامية —
+        // وهو ما أمر المالك بإزالته. والبديل ليس إسقاط اللوحة: `AppMonitor` (الرفيق الجذريّ) يرى
+        // تبديل المقدّمة كل ثانية ويشغّل الخدمة عند فتح لعبة مُفعَّلة، فيكفي أن نُبقي ملفّ الألعاب
+        // مُزامَنًا. وإن فشلت المزامنة أو مات الرفيق فلا مُشغّل عند فتح اللعبة، فتبقى الخدمة هي
+        // الطريق الوحيد ونشغّلها (وسيُقال الإشعار في هذه الحالة، وهي حالة عطب لا الحال المعتاد).
         if (isUserUnlocked()) {
             // ملف اللوحة الذي يقرؤه الرفيق الجذري نسخة من التفضيلات: تُزامَن هنا، في خيط مستقل.
             // **وبنتيجتها**، لا برميها: الفشل هنا يعني لوحةً لا تُشغَّل عند فتح اللعبة من مشغّل خارجي
             // والتطبيق مقتول — وكان الفشل يمرّ صامتًا بلا سطر (سابقة حزمة المستخدم ٢٠٢٦-١٠-١٥).
             Thread {
+                var armedSyncOk = false
                 runCatching {
                     val sync = SidePanelArmedStore.sync(GamePanelPrefs.load(this).enabledPackages)
+                    armedSyncOk = sync.ok
                     if (!sync.ok) {
                         AppMonitorLogger.w("EVENT=SIDE_PANEL_ARM_SYNC_FAILED stage=boot ${sync.logDetail()}")
                     } else if (sync.wrote) {
@@ -182,8 +191,28 @@ class MaxManagerApplication : Application() {
                         AppMonitorLogger.i("EVENT=SIDE_PANEL_ARM_SYNCED stage=boot ${sync.logDetail()}")
                     }
                 }.onFailure { AppMonitorLogger.w("EVENT=SIDE_PANEL_ARM_SYNC_FAILED stage=boot reason=arm-sync-threw", it) }
+                // الستارة وحدها لا تُرسم إلّا فوق لعبة متتبَّعة، لكنّ العلامة تعمل بلا ألعاب:
+                // تبقى الخدمة هي الطريق الوحيد لإبقائها حيّة.
+                val panel = GamePanelPrefs.load(this).enabledPackages
+                val crosshairOnly = panel.isEmpty() && CrosshairPrefs.load(this).enabled
+                val companionAlive = if (armedSyncOk && panel.isNotEmpty()) {
+                    val watchman = ModuleWatchman()
+                    val cheap = runCatching { watchman.companionLiveness() }
+                        .getOrDefault(CompanionLiveness.Unknown)
+                    val rootGranted = runCatching {
+                        nd.max.core.privilege.PrivilegeManager.cachedRootGranted()
+                    }.getOrDefault(false)
+                    cheap == CompanionLiveness.Alive ||
+                        (rootGranted && runCatching {
+                            watchman.companionLiveness(RootShellDaemonIo) == CompanionLiveness.Alive
+                        }.getOrDefault(false))
+                } else {
+                    false
+                }
+                if (!companionAlive || crosshairOnly) {
+                    runCatching { GamePanelService.ensureRunning(this) }
+                }
             }.apply { isDaemon = true }.start()
-            runCatching { GamePanelService.ensureRunning(this) }
         }
         // **وتصنيف المستخدم (تعليم الأجهزة) يُشغَّل هنا — قبل أوّل قراءة قدرة.**
         //

@@ -303,18 +303,37 @@ fun gamePanelTileState(tile: GamePanelTile): GamePanelTileState = when (tile) {
 enum class PanelLifetime { Continue, Stop }
 
 /**
- * متى تُوقف الخدمة نفسها. **وهذا القرار تغيّر بطلب المالك صراحةً: «يعمل دائمًا»** (تكملة ٢٧٢).
+ * كم يلزم من مقدّمة **مقروءة** غير لعبة قبل أن تُوقف الخدمة في وضع الجذر.
  *
- * كانت القاعدة السابقة تُوقفها حين تغادر اللعبة، فلا يعود شيء يُشغّلها: فتح اللعبة من خارج التطبيق
- * بعد أول خروج لا يُظهر اللوحة. فالآن:
+ * خمس ثوانٍ: أطول من تبديل تطبيق عابر، وأقصر من أن يبقى إشعار الخمول دقيقة كاملة. ولا يبدأ
+ * العدّ إلّا على `PanelSubject.Other`؛ قراءة مجهولة أو شاشة مطفأة ليست دليل خمول.
+ */
+const val PANEL_IDLE_STOP_GRACE_MS: Long = 5_000L
+
+/**
+ * متى تُوقف الخدمة نفسها. **وهذا القرار تغيّر مرّتين بطلب المالك:** أولًا «يعمل دائمًا» (تكملة ٢٧٢)
+ * لأنّ الإيقاف عند مغادرة اللعبة لم يكن يعيدها شيء، ثمّ «لا داعي لظهور هذا الاشعار» بعد أن صار
+ * الإشعار الدائم يظهر فوق كل تطبيق. فالقاعدة الآن:
  *
- * 1. لعبة مُفعَّلة واحدة على الأقل ⟹ **استمرّ**، أمامية كانت أم لا.
- * 2. لا لعبة مُفعَّلة ⟹ **توقّف**: انتهى سبب الخدمة، فلا إشعار دائم بلا سبب.
+ * 1. لا لعبة مُفعَّلة ⟹ **توقّف** (إلّا إذا أبقاها التصويب وحده، وهذا يُحسم في الخدمة).
+ * 2. لعبة من المكتبة أمامية ⟹ **استمرّ**: اللوحة/العلامة/الستارة تُرسم فوقها.
+ * 3. لعبة مُفعَّلة، ولا لعبة أمامية، والرفيق الجذريّ يستطيع إعادة التشغيل عند فتح اللعبة
+ *    (`canRearm`)، ومرّت مهلة التأكيد على مقدّمة مقروءة غير لعبة (`idleConfirmed`) ⟹ **توقّف**.
+ * 4. غير ذلك ⟹ **استمرّ**: بلا جذر لا شيء يعيد التشغيل، وقراءة مجهولة أو شاشة مطفأة ليست دليل خمول.
  *
  * والمستخدم يملك النهاية دائمًا: تعطيل آخر لعبة في الردهة، أو زرّ الإيقاف في الإشعار.
  */
-fun panelServiceLifetime(enabledPackages: Set<String>): PanelLifetime =
-    if (enabledPackages.isEmpty()) PanelLifetime.Stop else PanelLifetime.Continue
+fun panelServiceLifetime(
+    enabledPackages: Set<String>,
+    gameInFront: Boolean = false,
+    canRearm: Boolean = false,
+    idleConfirmed: Boolean = false,
+): PanelLifetime = when {
+    enabledPackages.isEmpty() -> PanelLifetime.Stop
+    gameInFront -> PanelLifetime.Continue
+    canRearm && idleConfirmed -> PanelLifetime.Stop
+    else -> PanelLifetime.Continue
+}
 
 /** ما تقرّره خطوة استطلاع واحدة، مُحسوبًا هنا بلا أندرويد: الحالة، وبقاء الخدمة، وتشغيل القارئ، والفاصل. */
 data class PanelStep(
@@ -344,6 +363,8 @@ fun panelStep(
     foreground: String?,
     library: Set<String>,
     powerSave: Boolean = false,
+    canRearm: Boolean = false,
+    idleConfirmed: Boolean = false,
 ): PanelStep {
     val subject = if (interactive) panelSubject(foreground, library) else PanelSubject.Unknown
     val sameGame = subject is PanelSubject.Tracked && previous.subject == subject
@@ -357,7 +378,12 @@ fun panelStep(
     ).copy(side = side)
     return PanelStep(
         state = next,
-        lifetime = panelServiceLifetime(enabledPackages),
+        lifetime = panelServiceLifetime(
+            enabledPackages = enabledPackages,
+            gameInFront = subject is PanelSubject.Tracked,
+            canRearm = canRearm,
+            idleConfirmed = idleConfirmed,
+        ),
         samplerWanted = next.mode != GamePanelMode.Hidden,
         nextDelayMs = panelPollDelayMs(
             interactive = interactive,

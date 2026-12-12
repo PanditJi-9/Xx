@@ -58,6 +58,11 @@ import nd.max.core.gamespace.ThermalPhase
 import nd.max.core.gamespace.ThermalSave
 import nd.max.core.gamespace.ThermalVerdict
 import nd.max.core.gamespace.PANEL_REFRESH_CHOICES
+import nd.max.core.gamespace.PANEL_IDLE_STOP_GRACE_MS
+import nd.max.core.gamespace.panelSubject
+import nd.max.core.daemon.CompanionLiveness
+import nd.max.core.daemon.ModuleWatchman
+import nd.max.core.daemon.RootShellDaemonIo
 import nd.max.core.gamespace.PanelSessionClock
 import nd.max.core.gamespace.PanelScreenshot
 import nd.max.core.gamespace.PanelScreenRecorder
@@ -169,13 +174,17 @@ class GamePanelService : LifecycleService() {
         /** عمر مخبأ وضع توفير البطارية — عشر ثوانٍ: قرار عرض لا قياس لحظيّ. */
         private const val POWER_SAVE_CACHE_MS = 10_000L
 
+        /** عمر مخبأ حياة الرفيق قبل إعادة القياس — دقيقة: القرار لا يحتاج أدقّ. */
+        private const val REARM_PROBE_INTERVAL_MS = 60_000L
+
         /** فاصل قراءة الترددات الحيّة واللوحة مفتوحة: يتحرّك الشريط والرقم بسلاسة دون إرهاق العقد. */
         private const val CLOCK_TICK_MS = 700L
 
         /**
-         * يُشغّل اللوحة متى كانت هناك **لعبة مُفعَّلة واحدة على الأقل**، وتبقى ما بقيت تلك اللعبة مُفعَّلة.
+         * يُشغّل اللوحة متى كانت هناك **لعبة مُفعَّلة واحدة على الأقل** (أو تصويب مخصّص)،
+         * وتُوقف نفسها في الخمول إن أثبتت أنّ الرفيق الجذريّ الحيّ يعيد تشغيلها عند فتح اللعبة.
          *
-         * **وهذا شرط الطلب حرفيًّا («يعمل دائمًا»، تكملة ٢٧٢):** تظهر اللوحة عند فتح اللعبة من داخل التطبيق
+         * **وهذا شرط الطلب الأول («يعمل دائمًا»، تكملة ٢٧٢):** تظهر اللوحة عند فتح اللعبة من داخل التطبيق
          * أو من مشغّل خارجي أو بعد إعادة تشغيل الجهاز. ولا يمكن أن تنتظر الخدمة فتح اللعبة إن لم تكن حيّة أصلًا،
          * فتُشغَّل هنا، وعند إقلاع التطبيق أو تحديثه عبر `ModuleWatchReceiver`.
          *
@@ -212,6 +221,11 @@ class GamePanelService : LifecycleService() {
          * **ولا يُوقفها تعطيلُ لعبة واحدة ما دامت أخرى مُفعَّلة.** وتبقى إن كان التصويب المخصّص
          * مفعّلًا ولو لم تبقَ لعبة مُفعَّلة. وتُوقف إذا سُحبت صلاحية التراكب، فلا خدمة أمامية بلا
          * نافذة ممكنة، أو إذا لم يبقَ سببٌ للعمل.
+         *
+         * **ولا تبدأ من هنا في وضع الجذر إن كان الرفيق حيًّا:** هو يفتح اللوحة عند فتح لعبة
+         * مُفعَّلة، وبدءُ الخدمة الآن بلا لعبة أمامية هو إشعار الخمول الذي طُلب إزالته. والقياس
+         * في خيط مستقلّ لأن `pidof` عملية، لا عمل واجهة. والتصويب وحده لا لعبة له يُشغّلها
+         * الرفيق، فيبقى سببًا مباشرًا للبدء.
          */
         fun reconcile(context: Context) {
             val panel = GamePanelPrefs.load(context).enabledPackages
@@ -223,7 +237,26 @@ class GamePanelService : LifecycleService() {
                 }
                 return
             }
-            ensureRunning(context)
+            if (isRunning) return
+            // الستارة وحدها لا تُرسم إلّا فوق لعبة متتبَّعة، فليست سببًا لبدء خدمة خاملة.
+            if (panel.isEmpty()) {
+                if (crosshair) ensureRunning(context)
+                return
+            }
+            val app = context.applicationContext
+            Thread {
+                val watchman = ModuleWatchman()
+                val cheap = runCatching { watchman.companionLiveness() }
+                    .getOrDefault(CompanionLiveness.Unknown)
+                val rootGranted = runCatching {
+                    nd.max.core.privilege.PrivilegeManager.cachedRootGranted()
+                }.getOrDefault(false)
+                val alive = cheap == CompanionLiveness.Alive ||
+                    (rootGranted && runCatching {
+                        watchman.companionLiveness(RootShellDaemonIo) == CompanionLiveness.Alive
+                    }.getOrDefault(false))
+                if (!alive) ensureRunning(app)
+            }.apply { isDaemon = true }.start()
         }
     }
 
@@ -282,6 +315,13 @@ class GamePanelService : LifecycleService() {
     private var lastForegroundProbeAtMs = 0L
     private var lastForeground: String? = null
 
+    /** بداية سلسلة قراءات «غير لعبة» المتّصلة — أساس مهلة الإيقاف في الخمول. */
+    private var idleSinceMs = 0L
+
+    /** مخبأ حياة الرفيق الجذريّ: لا يُستجوب `pidof` كل دورة. */
+    private var rearmProbeAtMs = 0L
+    private var rearmAlive = false
+
     /** مخبأ وضع توفير البطارية: `isPowerSaveMode` رحلة Binder، وقيمته تتغيّر بدقائق. */
     private var powerSaveCachedAtMs = 0L
     private var powerSaveCached = false
@@ -292,6 +332,39 @@ class GamePanelService : LifecycleService() {
         powerSaveCached = powerManager?.isPowerSaveMode == true
         powerSaveCachedAtMs = now
         return powerSaveCached
+    }
+
+    /**
+     * هل يستطيع الرفيق الجذريّ إعادة تشغيل الخدمة عند فتح اللعبة؟
+     *
+     * **وهذا شرط الإيقاف في الخمول:** إزالة الإشعار بلا قدرة على إعادة التشغيل تعني لوحةً لا
+     * تظهر عند فتح اللعبة. والقياس الرخيص (`pidof` بلا جذر) قد لا يرى العملية الجذريّة على
+     * رومات تخفي `/proc`، فإن لم يُثبت الحياة أُعيد القياس بجذر. والنتيجة تُخبَّأ دقيقةً: لا
+     * تُستجوب صدفة كل دورة، ولا يبقى الإشعار دقيقةً كاملة إن مات الرفيق بعد أن كان حيًّا.
+     */
+    private suspend fun rearmerAlive(): Boolean {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (rearmProbeAtMs != 0L && now - rearmProbeAtMs < REARM_PROBE_INTERVAL_MS) return rearmAlive
+        rearmProbeAtMs = now
+        rearmAlive = withContext(Dispatchers.IO) {
+            val watchman = ModuleWatchman()
+            val cheap = runCatching { watchman.companionLiveness() }
+                .getOrDefault(CompanionLiveness.Unknown)
+            if (cheap == CompanionLiveness.Alive) {
+                true
+            } else {
+                val rootGranted = runCatching {
+                    nd.max.core.privilege.PrivilegeManager.cachedRootGranted()
+                }.getOrDefault(false)
+                rootGranted && runCatching {
+                    watchman.companionLiveness(RootShellDaemonIo) == CompanionLiveness.Alive
+                }.getOrDefault(false)
+            }
+        }
+        if (!rearmAlive) {
+            AppMonitorLogger.w("EVENT=GAME_PANEL_IDLE_STOP_SKIPPED reason=rearmer-not-alive")
+        }
+        return rearmAlive
     }
 
     /** هل القارئ الواحد (`HudSampler`) مملوك لهذه الخدمة الآن؟ يُشغَّل مع الحاجة ويُوقَف بدونها. */
@@ -584,8 +657,9 @@ class GamePanelService : LifecycleService() {
      * استطلاع اللعبة الأمامية: يُسأل النظام عن المقدّمة، ثم تُطبَّق خطوة الاستطلاع النقيّة (`panelStep`)،
      * ويُجدَّد ما يلزم من المكتبة.
      *
-     * **وكل قرار يُحسب في الملف النقي، والخدمة تطبّقه فقط.** والخدمة لا تنتهي عند مغادرة اللعبة (تكملة ٢٧٢):
-     * تنتهي حين لا تبقى لعبة مُفعَّلة، أو بزرّ الإيقاف في الإشعار.
+     * **وكل قرار يُحسب في الملف النقي، والخدمة تطبّقه فقط.** وتنتهي حين لا تبقى لعبة مُفعَّلة،
+     * أو يثبت الخمول مع رفيق جذريّ حيّ يعيد تشغيلها عند فتح اللعبة (طلب المالك: لا إشعار خامل)،
+     * أو بزرّ الإيقاف في الإشعار.
      */
     private suspend fun poll() {
         // ما بقي من جلسة سابقة ماتت قبل أن تُعيد إعدادات اللعبة (عدم الإزعاج، معدّل التحديث…) يُعاد أولًا.
@@ -597,8 +671,8 @@ class GamePanelService : LifecycleService() {
             // التصويب سببٌ مستقلّ لبقاء الخدمة: من أطفأ لوحات الألعاب كلها وأبقى العلامة
             // لا يُوقف خدمته فجأة. وإن لم يبقَ أيّ سبب — لا لوحة ولا تصويب — تُوقف.
             // أمّا الستارة فلا تُرسم إلّا فوق لعبة متتبَّعة، فبقاء الخدمة من أجلها بلا لعبة
-            // مُفعَّلة استقصاءٌ لشيء لا يمكن أن يُرسم. والتصويب يبقى فوق هذا كلّه لأنه يظهر
-            // فوق أي تطبيق لا داخل لعبة وحدها.
+            // مُفعَّلة استقصاءٌ لشيء لا يمكن أن يُرسم. والتصويب يظهر فوق اللعبة المتتبَّعة
+            // وحدها، لكنّه لا لعبة له في ملف التسليح، فيبقى سببًا مباشرًا للبدء.
             val veilKeepsService = veilNow.enabled && prefs.enabledPackages.isNotEmpty()
             if (panelServiceLifetime(prefs.enabledPackages) == PanelLifetime.Stop &&
                 !crosshairNow.enabled &&
@@ -656,6 +730,19 @@ class GamePanelService : LifecycleService() {
                     }
                 }.also { lastForeground = it }
             }
+            // **الخمول ليس «لا قراءة»:** لا يبدأ العدّ إلّا على مقدّمة مقروءة غير لعبة. أمّا
+            // `Unknown` (قراءة فاشلة أو شاشة مطفأة) فلا تُثبت أنّ المستخدم غادر اللعبة.
+            val nowMs = android.os.SystemClock.uptimeMillis()
+            val subjectNow = if (interactive) panelSubject(foreground, library) else PanelSubject.Unknown
+            if (interactive && subjectNow is PanelSubject.Other) {
+                if (idleSinceMs == 0L) idleSinceMs = nowMs
+            } else {
+                idleSinceMs = 0L
+            }
+            // الرفيق لا يُثبت قبل أوّل استطلاع: `lastForegroundSource` يبدأ `null`، ولا يُوقف
+            // شيء قبل أن نعرف أنّ مسار الجذر هو الذي يقرأ المقدّمة.
+            val canRearm = lastForegroundSource == ForegroundSource.SHELL
+            val idleConfirmed = idleSinceMs != 0L && nowMs - idleSinceMs >= PANEL_IDLE_STOP_GRACE_MS
             val step = panelStep(
                 previous = state,
                 enabledPackages = prefs.enabledPackages,
@@ -664,7 +751,19 @@ class GamePanelService : LifecycleService() {
                 foreground = foreground,
                 library = library,
                 powerSave = powerSave,
+                canRearm = canRearm,
+                idleConfirmed = idleConfirmed,
             )
+            // **الإيقاف في الخمول مشروط بحياة مَن يعيد التشغيل.** لا فائدة من إزالة الإشعار
+            // إن كان الرفيق ميتًا: عندها لا شيء يفتح اللوحة عند فتح اللعبة. فتُقاس حياته قبل
+            // الإيقاف، وتبقى الخدمة (وإشعارها) إن لم تُثبت الحياة.
+            if (step.lifetime == PanelLifetime.Stop && prefs.enabledPackages.isNotEmpty()) {
+                if (rearmerAlive()) {
+                    finishPlaySession()
+                    stopSelf()
+                    return
+                }
+            }
             // مغادرة اللعبة والوحة مفتوحة: تتلاشى اللوحة أولًا ثم تُطوى، بدل أن تبقى مجمّدة على الشاشة حتى الاستطلاع التالي.
             if (state.mode == GamePanelMode.Open && step.state.mode != GamePanelMode.Open) {
                 syncClockLoop(false)
