@@ -286,9 +286,27 @@ pub fn eco_mode() {
         return;
     }
     
+    // حاكم الاقتصاد: **حاكم المنصّة لا `powersave` الحرفي**.
+    //
+    // كان `powersave` يُثبّت المعالج على أدنى تردّد فلا تصعد أي نواة عند اللمس، وهذا أصل
+    // اللاغ الذي قاسه المالك. والنُسخ القديمة خزّنت `powersave` تلقائيًا في
+    // `CPU_GOV_CUSTOM_POWERSAVE` بلا اختيار مستخدم؛ فنميّز الاختيار الحقيقي بـ
+    // `CPU_CUSTOM_DEFAULT`: واجهة Tweak تكتب الحاكم المختار في الخصائص الثلاث معًا.
+    // فإن كانت فارغة وقيَم الاقتصاد هي القيمة القديمة، نعود إلى حاكم المنصّة.
+    let platform_gov = getprop(CPU_GOV_DEFAULT);
+    let user_default_gov = getprop(CPU_CUSTOM_DEFAULT);
     let mut powersave_gov = getprop(CPU_GOV_CUSTOM_POWERSAVE);
-    if powersave_gov.is_empty() {
-        powersave_gov = "powersave".to_string();
+    let legacy_auto = powersave_gov == "powersave"
+        && user_default_gov.is_empty()
+        && !platform_gov.is_empty()
+        && platform_gov != "powersave";
+    if powersave_gov.is_empty() || legacy_auto {
+        powersave_gov = if platform_gov.is_empty() {
+            "schedutil".to_string()
+        } else {
+            platform_gov.clone()
+        };
+        log_info(&format!("ECO governor: using platform default '{}'", powersave_gov));
     }
 
     // I/O Scheduler Tweaks

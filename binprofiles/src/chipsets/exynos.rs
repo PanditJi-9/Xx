@@ -65,12 +65,26 @@ pub fn exynos_performance() {
 }
 
 pub fn exynos_powersave() {
+    // **DVFS يبقى حيًّا في وضع الاقتصاد.**
+    //
+    // كان يكتب أدنى تردّد في `gpu_min_clock` و`gpu_max_clock` معًا، فيُجمّد الرسوم على
+    // أدنى نقطة ولا تستطيع الصعود عند التمرير أو الانتقال — وهو أصل اللاغ المقيس على
+    // جهاز المالك (Exynos). الصواب: أرضية عتادية + سقف متوسط، فيوفّر السقف الطاقة عند
+    // الحمل الثقيل ويسمح للـDVFS بالصعود عند الحاجة.
     let gpu_path = "/sys/kernel/gpu";
     if Path::new(gpu_path).exists() {
         let avail = format!("{}/gpu_available_frequencies", gpu_path);
-        if let Some(freq) = which_minfreq(&avail) {
-            write_lock(&freq.to_string(), &format!("{}/gpu_min_clock", gpu_path));
-            write_lock(&freq.to_string(), &format!("{}/gpu_max_clock", gpu_path));
+        let max_freq = which_midfreq(&avail).or_else(|| which_maxfreq(&avail));
+        if let (Some(min_freq), Some(max_freq)) = (which_minfreq(&avail), max_freq) {
+            write_lock(&min_freq.to_string(), &format!("{}/gpu_min_clock", gpu_path));
+            write_lock(&max_freq.to_string(), &format!("{}/gpu_max_clock", gpu_path));
+        }
+    }
+
+    // سياسة Mali: احتساب الطلب الخشن يسمح بالصعود والهبوط بدل التثبيت على نقطة واحدة.
+    if let Ok(mut paths) = glob::glob("/sys/devices/platform/**/*.mali") {
+        if let Some(Ok(path)) = paths.next() {
+            write_lock("coarse_demand", &format!("{}/power_policy", path.display()));
         }
     }
 }

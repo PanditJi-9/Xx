@@ -107,29 +107,17 @@ pub fn snapdragon_performance() {
 }
 
 pub fn snapdragon_powersave() {
-    let govs = [
-        ("/*cpu-ddr-latfloor*", "powersave"),
-        ("/*cpu*-lat", "powersave"),
-        ("/*cpu-cpu-ddr-bw", "powersave"),
-        ("/*cpu-cpu-llcc-bw", "powersave"),
-        ("/*gpubw*", "powersave")
-    ];
-
-    for (pattern, gov) in govs {
-        if let Ok(paths) = glob::glob(&format!("/sys/class/devfreq{}", pattern)) {
-            for path in paths.flatten() {
-                write_lock(gov, &format!("{}/governor", path.display()));
-            }
-        }
-    }
-
+    // **لا نفرض `powersave` على ناقلات devfreq.** كان يثبّتها ثم لا يعيد ضبطها إلا
+    // `snapdragon_balance`/`performance`، فتظل بعض الناقلات على أدنى أداء بعد تبديل
+    // الوضع. الحياد هنا يترك الحاكم الذي يضبطه الملف الشخصي التالي.
     for bus in &["LLCC", "L3", "DDR", "DDRQOS"] {
         let base = format!("/sys/devices/system/cpu/bus_dcvs/{}", bus);
         if Path::new(&base).exists() {
             let avail = format!("{}/available_frequencies", base);
-            if let Some(min) = which_minfreq(&avail) {
+            let max = which_midfreq(&avail).or_else(|| which_maxfreq(&avail));
+            if let (Some(min), Some(max)) = (which_minfreq(&avail), max) {
                 if let Ok(paths) = glob::glob(&format!("{}/*/max_freq", base)) {
-                    for p in paths.flatten() { write_lock(&min.to_string(), p.to_str().unwrap()); }
+                    for p in paths.flatten() { write_lock(&max.to_string(), p.to_str().unwrap()); }
                 }
                 if let Ok(paths) = glob::glob(&format!("{}/*/min_freq", base)) {
                     for p in paths.flatten() { write_lock(&min.to_string(), p.to_str().unwrap()); }
@@ -138,13 +126,17 @@ pub fn snapdragon_powersave() {
         }
     }
 
+    // GPU: أرضية + سقف متوسط بدل التجميد على أدنى تردّد، مع نبضة boost واحدة تصل بالسقف
+    // بسرعة عند اللمس (لا تتجاوزه).
     let gpu_path = "/sys/class/kgsl/kgsl-3d0/devfreq";
     if Path::new(gpu_path).exists() {
-        if let Some(freq) = which_minfreq(&format!("{}/available_frequencies", gpu_path)) {
-            write_lock(&freq.to_string(), &format!("{}/min_freq", gpu_path));
-            write_lock(&freq.to_string(), &format!("{}/max_freq", gpu_path));
+        let avail = format!("{}/available_frequencies", gpu_path);
+        let max = which_midfreq(&avail).or_else(|| which_maxfreq(&avail));
+        if let (Some(min), Some(max)) = (which_minfreq(&avail), max) {
+            write_lock(&min.to_string(), &format!("{}/min_freq", gpu_path));
+            write_lock(&max.to_string(), &format!("{}/max_freq", gpu_path));
         }
     }
 
-    write_lock("0", "/sys/class/kgsl/kgsl-3d0/devfreq/adrenoboost");
+    write_lock("1", "/sys/class/kgsl/kgsl-3d0/devfreq/adrenoboost");
 }

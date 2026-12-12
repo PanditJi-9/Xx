@@ -14,6 +14,15 @@ use glob::glob;
 use std::collections::{HashMap, HashSet};
 
 pub const CONFIG_PATH: &str = "/data/adb/.config/MaxManager";
+
+/// سقف تردّد المعالج في وضع الاقتصاد (٪ من `cpuinfo_max_freq`).
+///
+/// **ولماذا 70٪ لا 100٪ ولا 40٪:** كان الوضع يفرض `powersave` (أدنى تردّد دائمًا) مع أرضية
+/// 40٪، وهي أسوأ تركيبة: أرضية عالية تُهدر البطارية في الخمول، وسقف منخفض جدًا يخنق
+/// الاستجابة. السقف هنا يوفّر الطاقة عند الحمل، والأرضية تبقى **الأدنى العتادي** فيصعد
+/// المعالج فورًا عند اللمس ثم يهبط. ولا يُرفع السقف فوق `CONF_FREQOFFSET` إن اختار
+/// المستخدم نسبة أقل.
+const ECO_MAX_PERCENT: u64 = 70;
 pub const MY_PATH: &str = "/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/debug_ramdisk:/sbin:/sbin/su:/su/bin:/su/xbin:/data/data/com.termux/files/usr/bin";
 
 /// قراءة خصيصة — **داخل العملية أولًا**، والصدفة احتياطٌ مُعلن لا أصل.
@@ -508,13 +517,17 @@ pub fn setfreqppm() {
             let cpu_minfreq: u64 = fs::read_to_string(format!("{}/cpuinfo_min_freq", p_str))
                 .unwrap_or_default().trim().parse().unwrap_or(0);
 
-            let new_max_target = cpu_maxfreq * limiter / 100;
+            let max_percent = if curprofile == "3" {
+                limiter.min(ECO_MAX_PERCENT)
+            } else {
+                limiter
+            };
+            let new_max_target = cpu_maxfreq * max_percent / 100;
             let avail_file = format!("{}/scaling_available_frequencies", p_str);
             let new_maxfreq = setfreqs(&avail_file, new_max_target);
 
             if curprofile == "3" {
-                let target_min_target = cpu_maxfreq * 40 / 100;
-                let new_minfreq = setfreqs(&avail_file, target_min_target);
+                let new_minfreq = cpu_minfreq;
 
                 write_lock(&format!("{} {}", cluster, new_maxfreq), "/proc/ppm/policy/hard_userlimit_max_cpu_freq");
                 write_lock(&format!("{} {}", cluster, new_minfreq), "/proc/ppm/policy/hard_userlimit_min_cpu_freq");
@@ -553,13 +566,17 @@ pub fn setfreq() {
             let cpu_minfreq: u64 = fs::read_to_string(format!("{}/cpuinfo_min_freq", p_str))
                 .unwrap_or_default().trim().parse().unwrap_or(0);
 
-            let new_max_target = cpu_maxfreq * limiter / 100;
+            let max_percent = if curprofile == "3" {
+                limiter.min(ECO_MAX_PERCENT)
+            } else {
+                limiter
+            };
+            let new_max_target = cpu_maxfreq * max_percent / 100;
             let avail_file = format!("{}/scaling_available_frequencies", p_str);
             let new_maxfreq = setfreqs(&avail_file, new_max_target);
 
             if curprofile == "3" {
-                let target_min_target = cpu_maxfreq * 40 / 100;
-                let new_minfreq = setfreqs(&avail_file, target_min_target);
+                let new_minfreq = cpu_minfreq;
 
                 write_lock(&new_maxfreq.to_string(), &format!("{}/scaling_max_freq", p_str));
                 write_lock(&new_minfreq.to_string(), &format!("{}/scaling_min_freq", p_str));
@@ -690,13 +707,17 @@ pub fn dsetfreqppm() {
             let cpu_minfreq: u64 = fs::read_to_string(format!("{}/cpuinfo_min_freq", p_str))
                 .unwrap_or_default().trim().parse().unwrap_or(0);
 
-            let new_max_target = cpu_maxfreq * limiter / 100;
+            let max_percent = if curprofile == "3" {
+                limiter.min(ECO_MAX_PERCENT)
+            } else {
+                limiter
+            };
+            let new_max_target = cpu_maxfreq * max_percent / 100;
             let avail_file = format!("{}/scaling_available_frequencies", p_str);
             let new_maxfreq = setfreqs(&avail_file, new_max_target);
 
             if curprofile == "3" {
-                let target_min_target = cpu_maxfreq * 40 / 100;
-                let new_minfreq = setfreqs(&avail_file, target_min_target);
+                let new_minfreq = cpu_minfreq;
 
                 applyppmnfreqsets(&format!("{} {}", cluster, new_maxfreq), "/proc/ppm/policy/hard_userlimit_max_cpu_freq");
                 applyppmnfreqsets(&format!("{} {}", cluster, new_minfreq), "/proc/ppm/policy/hard_userlimit_min_cpu_freq");
@@ -729,13 +750,17 @@ pub fn dsetfreq() {
             let cpu_minfreq: u64 = fs::read_to_string(format!("{}/cpuinfo_min_freq", p_str))
                 .unwrap_or_default().trim().parse().unwrap_or(0);
 
-            let new_max_target = cpu_maxfreq * limiter / 100;
+            let max_percent = if curprofile == "3" {
+                limiter.min(ECO_MAX_PERCENT)
+            } else {
+                limiter
+            };
+            let new_max_target = cpu_maxfreq * max_percent / 100;
             let avail_file = format!("{}/scaling_available_frequencies", p_str);
             let new_maxfreq = setfreqs(&avail_file, new_max_target);
 
             if curprofile == "3" {
-                let target_min_target = cpu_maxfreq * 40 / 100;
-                let new_minfreq = setfreqs(&avail_file, target_min_target);
+                let new_minfreq = cpu_minfreq;
 
                 wrote_any |= applyppmnfreqsets(&new_maxfreq.to_string(), &format!("{}/scaling_max_freq", p_str));
                 wrote_any |= applyppmnfreqsets(&new_minfreq.to_string(), &format!("{}/scaling_min_freq", p_str));
