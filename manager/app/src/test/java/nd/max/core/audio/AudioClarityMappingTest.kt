@@ -6,6 +6,7 @@
 package nd.max.core.audio
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -46,16 +47,27 @@ class AudioClarityMappingTest {
     }
 
     @Test
-    fun `every step round-trips through the same scale`() {
+    fun `every gain round-trips exactly through its percent`() {
+        // الاتجاه المضبوط: dB ⇒ نسبة ⇒ dB. المقبض يعرض النسبة، والكتابة بالـdB،
+        // فيجب ألا يتحوّل +7 dB يومًا إلى +6 dB بعد مرور المقبض عليه.
+        for (db in 0..AudioClarityMapping.MAX_DB) {
+            val percent = AudioClarityMapping.percentFor(db)
+            assertEquals("db=$db percent=$percent", db, AudioClarityMapping.dbFor(percent))
+        }
+    }
+
+    @Test
+    fun `the percent view lands within one step of the gain it represents`() {
+        // الضلع الآخر لا يمكن أن يكون أدقّ من دقّة المقياس نفسها: ١٢ dB على ١٠٠٪
+        // تساوي ٨٫٣٣٪ للدرجة، فأقصى انحراف ممكن نصف درجة ≈ ٤٪. هذا سقف رياضي
+        // لا تنازل، وما فوقه يعني خطأ تحويل حقيقيًّا.
+        val maxDeviation = 100.0 / AudioClarityMapping.MAX_DB / 2
         for (percent in 0..100) {
             val db = AudioClarityMapping.dbFor(percent)
             val back = AudioClarityMapping.percentFor(db)
-            // التقريب يقبل انحراف درجة واحدة في كل اتجاه، ولا يقبل انقلاب المعنى.
-            assertEquals(
-                "percent=$percent db=$db back=$back",
-                percent.toFloat(),
-                back.toFloat(),
-                2.0f,
+            assertTrue(
+                "percent=$percent db=$db back=$back deviation=${kotlin.math.abs(back - percent)}",
+                kotlin.math.abs(back - percent) <= maxDeviation + 0.5,
             )
         }
     }
