@@ -109,6 +109,10 @@ import nd.max.ui.license.FeatureGate
 import nd.max.ui.viewmodel.SpoofStudioViewModel
 import nd.max.ui.viewmodel.AppSettingsViewModel
 import nd.max.ui.viewmodel.ApplistViewmodel
+import nd.max.ui.viewmodel.PerAppLocaleNote
+import nd.max.ui.viewmodel.PerAppLocaleViewModel
+import nd.max.ui.settings.AppLanguage
+import nd.max.ui.settings.LanguagePickerSheet
 import nd.max.ui.mainscreens.LabelText
 import nd.max.ui.mainscreens.IconBadge
 import nd.max.ui.navigation.MaxDestination
@@ -154,8 +158,28 @@ fun AppSettingsScreen(
     val colorScheme = MaterialTheme.colorScheme
     var showProfileEditor by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val localeVm: PerAppLocaleViewModel = viewModel()
+    val localeState by localeVm.state.collectAsStateWithLifecycle()
+    var showLanguagePicker by remember { mutableStateOf(false) }
 
-    LaunchedEffect(packageName) { viewModel.loadConfig(); viewModel.loadKernelCapabilities(packageName) }
+    // ما يُعرض هو **ما قرأه النظام** لا ما توقّعناه؛ وكل فشل له نصّه، ولا يُقال «تمّ» بلا قراءة مرتجعة.
+    val localeSubtitle = when {
+        !localeState.supported -> stringResource(R.string.per_app_language_needs_android)
+        localeState.note == PerAppLocaleNote.Unavailable -> stringResource(R.string.per_app_language_needs_privilege)
+        localeState.loading -> stringResource(R.string.per_app_language_loading)
+        localeState.note == PerAppLocaleNote.ReadFailed || localeState.note == PerAppLocaleNote.Invalid ->
+            stringResource(R.string.per_app_language_read_failed)
+        localeState.note == PerAppLocaleNote.WriteFailed -> stringResource(R.string.per_app_language_write_failed)
+        localeState.note == PerAppLocaleNote.ReadBackFailed -> stringResource(R.string.per_app_language_unverified)
+        localeState.locales.isEmpty() -> stringResource(R.string.per_app_language_system)
+        else -> localeState.locales.joinToString { AppLanguage.displayName(it) }
+    }
+
+    LaunchedEffect(packageName) {
+        viewModel.loadConfig()
+        viewModel.loadKernelCapabilities(packageName)
+        packageName?.let(localeVm::load)
+    }
 
     // **إعادة السؤال عند العودة إلى الشاشة:** قد يُمنح الجذر بعد فشل القراءة الأولى، فتبقى رسالة
     // «تعذّرت قراءة الإعداد» معلّقة على شاشة لم يُعَد فيها السؤال. نداء واحد لكل عودة — ولا حلقة،
@@ -361,6 +385,23 @@ fun AppSettingsScreen(
                                 uncheckedThumbColor = colorScheme.outline,
                                 uncheckedTrackColor = colorScheme.surfaceContainerHighest
                             )
+                        )
+                    }
+                }
+                // **لغة هذا التطبيق لا لغتنا:** الصفّ يقرأ لغة الحزمة الفعلية من النظام عبر
+                // `cmd locale` (أندرويد 13+)، ويكتبها بامتياز الجذر/Shizuku، ثم يقرأها مرّة أخرى.
+                // ولا يظهر مفتاح وهميّ على إصدار لا يدعمها أو بلا مسار امتياز.
+                item {
+                    MaxGroup {
+                        MaxRow(
+                            title = stringResource(R.string.per_app_language_title),
+                            subtitle = localeSubtitle,
+                            icon = Icons.Rounded.Language,
+                            enabled = localeState.supported &&
+                                localeState.note != PerAppLocaleNote.Unavailable &&
+                                localeState.note != PerAppLocaleNote.Invalid &&
+                                !localeState.busy,
+                            onClick = { showLanguagePicker = true },
                         )
                     }
                 }
@@ -945,6 +986,18 @@ fun AppSettingsScreen(
                     Text(stringResource(R.string.cancel_label))
                 }
             }
+        )
+    }
+
+    if (showLanguagePicker && packageName != null) {
+        LanguagePickerSheet(
+            visible = true,
+            selected = localeState.locales.firstOrNull() ?: AppLanguage.AUTO,
+            onSelect = { tag ->
+                localeVm.apply(packageName, tag.takeIf { it != AppLanguage.AUTO })
+                showLanguagePicker = false
+            },
+            onDismiss = { showLanguagePicker = false },
         )
     }
 }

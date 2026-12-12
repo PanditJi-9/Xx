@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="per_app_language_title">App language</string>
+    <string name="per_app_language_system">System default</string>
+    <string name="per_app_language_loading">Reading…</string>
+    <string name="per_app_language_needs_android">Requires Android 13 or newer</string>
+    <string name="per_app_language_needs_privilege">Requires root or Shizuku</string>
+    <string name="per_app_language_read_failed">Could not read the app language</string>
+    <string name="per_app_language_write_failed">Could not change the app language</string>
+    <string name="per_app_language_unverified">Change sent, but the read-back failed</string>
+</resources>

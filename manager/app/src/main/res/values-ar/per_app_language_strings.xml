@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="per_app_language_title">لغة التطبيق</string>
+    <string name="per_app_language_system">لغة النظام</string>
+    <string name="per_app_language_loading">جارٍ القراءة…</string>
+    <string name="per_app_language_needs_android">يتطلب أندرويد 13 أو أحدث</string>
+    <string name="per_app_language_needs_privilege">يتطلب الجذر أو Shizuku</string>
+    <string name="per_app_language_read_failed">تعذّرت قراءة لغة التطبيق</string>
+    <string name="per_app_language_write_failed">تعذّر تغيير لغة التطبيق</string>
+    <string name="per_app_language_unverified">أُرسل التغيير لكن تعذّر التحقق</string>
+</resources>
