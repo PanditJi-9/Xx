@@ -96,6 +96,7 @@ import nd.max.core.gamespace.GameApp
 import nd.max.core.gamespace.GameLibraryAccess
 import nd.max.core.gamespace.GameLobbyMeta
 import nd.max.core.gamespace.GameLobbyMetaReader
+import nd.max.core.gamespace.GamePanelEnrollment
 import nd.max.core.gamespace.GamePlayStats
 import nd.max.core.gamespace.LobbyCue
 import nd.max.core.gamespace.LobbyOrder
@@ -292,6 +293,20 @@ fun GameLobbyScreen(
     val panelPrefs = remember(panelRevision) { GamePanelPrefs.load(context) }
 
     val allGames = remember(library) { gameLibrary(library.apps, library.manual, library.excluded) }
+    // **التسليح التلقائي عند فتح الشاشة**: المكتبة محسوبة هنا أصلًا، فتُسلَّح كل لعبة مكتشفة
+    // قبل أن يفتحها المستخدم من مشغّل خارجي. و`enroll` لا يكتب إن لم يتغيّر شيء، فلا وميض
+    // ولا كتابة في كل دخول. والخدمة تُستشار فقط عند تغيير حقيقي.
+    LaunchedEffect(allGames) {
+        val games = allGames.map { it.packageName }.toSet()
+        val changed = withContext(Dispatchers.IO) {
+            GamePanelEnrollment.enroll(context, games, stage = "lobby")
+        }
+        if (changed) panelRevision += 1
+        // والاستشارة **غير مشروطة بالتغيير**: خدمة أُوقفت (أو قُتلت) والعالم محفوظ يحتاج
+        // مَن يعيدها، وفتح اللوبي هو النقطة التي يملك فيها المستخدم السياق. وهي لا تشغّل
+        // شيئًا حين يكون الرفيق حيًّا (`reconcile` يفحص حياته أوّلًا).
+        GamePanelService.reconcile(context)
+    }
     val installedDays by rememberInstalledDays(allGames, lobbyPrefs.sort == LobbySort.Newest)
     val games = remember(library, favoritesOnly, lobbyPrefs.sort, installedDays, playStats) {
         LobbyOrder.sort(

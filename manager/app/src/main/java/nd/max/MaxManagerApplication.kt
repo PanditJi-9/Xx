@@ -34,6 +34,7 @@ import nd.max.core.hardware.SharedHardwareOwnershipStore
 import nd.max.core.hardware.TouchControlBackend
 import nd.max.core.maxai.MaxAiEngine
 import nd.max.core.gamespace.GameProfileRepository
+import nd.max.core.gamespace.GamePanelEnrollment
 import nd.max.core.daemon.CompanionLiveness
 import nd.max.core.daemon.RootShellDaemonIo
 import nd.max.core.privilege.AccessFilterStore
@@ -180,6 +181,17 @@ class MaxManagerApplication : Application() {
             // **وبنتيجتها**، لا برميها: الفشل هنا يعني لوحةً لا تُشغَّل عند فتح اللعبة من مشغّل خارجي
             // والتطبيق مقتول — وكان الفشل يمرّ صامتًا بلا سطر (سابقة حزمة المستخدم ٢٠٢٦-١٠-١٥).
             Thread {
+                // **التسليح يسبق المزامنة**: كل لعبة مكتشفة تُضاف إلى المفعَّل قبل كتابة ملف
+                // الرفيق الجذري، وإلّا كتبنا ملفًّا لا يعرف اللعبة الجديدة فيبقى بلا لوحة حتّى
+                // تُفتح الشاشة. و`enrollInstalled` لا يرمي، ويعيد `false` إن لم يتغيّر شيء.
+                //
+                // **ولا يُشغَّل الإشعار لمجرّد التسليح**: من كان مخزنه فارغًا قبل هذا الإقلاع
+                // (كل مستخدم جديد أوّل مرّة) لا تُشغَّل له الخدمة هنا، وإلّا ظهر إشعارها الدائم
+                // فوق كل تطبيق بلا لعبة أمامية — وهو ما أمر المالك بإزالته. الرفيق الجذري يشغّلها
+                // عند فتح اللعبة من ملفّ التسليح، ومَن لا جذر له تبدأ عنده عند أوّل فتح للوبي.
+                val panelWasArmed = GamePanelPrefs.load(this).enabledPackages.isNotEmpty()
+                runCatching { GamePanelEnrollment.enrollInstalled(this, stage = "boot") }
+                    .onFailure { AppMonitorLogger.w("EVENT=GAME_PANEL_ENROLL_FAILED stage=boot", it) }
                 var armedSyncOk = false
                 runCatching {
                     val sync = SidePanelArmedStore.sync(GamePanelPrefs.load(this).enabledPackages)
@@ -209,7 +221,7 @@ class MaxManagerApplication : Application() {
                 } else {
                     false
                 }
-                if (!companionAlive || crosshairOnly) {
+                if ((!companionAlive && panelWasArmed) || crosshairOnly) {
                     runCatching { GamePanelService.ensureRunning(this) }
                 }
             }.apply { isDaemon = true }.start()

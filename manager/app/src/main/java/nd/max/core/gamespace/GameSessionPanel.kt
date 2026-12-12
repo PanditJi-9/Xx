@@ -51,15 +51,63 @@ fun panelSubject(foreground: String?, library: Set<String>): PanelSubject = when
 }
 
 /**
+ * حِزم **واجهة النظام** التي تظهر في نافذة التركيز بلا أن تكون «التطبيق الأمامي».
+ *
+ * `com.android.systemui` هو اسم الحزمة الذي يُطبع عند سحب ستارة الإشعارات أو ظهور إشعار عائم
+ * أثناء اللعب (`mCurrentFocus=Window{… com.android.systemui/…}`)، و`android` هو نافذة حوارٍ
+ * نظامية. وقراءتهما كتطبيقٍ أماميّ تُطوي لوحة اللعبة — وهو بلاغ المالك نفسه: «when i want to
+ * see the notifications while playing a game» تختفي اللوحة.
+ */
+val SYSTEM_CHROME_PACKAGES: Set<String> = setOf("com.android.systemui", "android")
+
+/**
+ * هل نافذة التركيز تحكم على التطبيق فعلًا؟ اسم صالح **وليس حِزمة واجهة نظام**. وغير المقروء
+ * أو حِزمة النظام لا تُبطل المقيم، فما لم يُقَس لا يُحكم به.
+ */
+fun panelFocusIsDecisive(focused: String?): Boolean =
+    focused != null && ForegroundAppResolver.isPackageName(focused) && focused !in SYSTEM_CHROME_PACKAGES
+
+/**
  * التطبيق الأمامي بعد مراجعة **نافذة التركيز**: قراءة `mResumedActivity` وحدها قد تُبقي اللعبة «مقيمة»
  * بعد مغادرتها (مهمّتها حيّة في الخلفية)، فيبقى مقبض اللوحة على الشاشة فوق الشاشة الرئيسية وفوق كل تطبيق.
  * ونافذة التركيز (`mCurrentFocus`/`mFocusedApp`) هي ما يُعرض فعلًا الآن.
  *
- * القاعدة: اسم صالح من نافذة التركيز **يُقدَّم** على المقيم؛ وغير مقروء (أو غير صالح الصيغة) لا يُبطل
- * شيئًا فيبقى المقيم — فما لم يُقَس لا يُحكم به.
+ * القاعدة: اسم صالح من نافذة التركيز **يُقدَّم** على المقيم؛ وغير مقروء (أو غير صالح الصيغة، أو حِزمة
+ * واجهة نظام كستارة الإشعارات) لا يُبطل شيئًا فيبقى المقيم — فما لم يُقَس لا يُحكم به.
  */
 fun preferFocusedPackage(resumed: String?, focused: String?): String? =
-    if (ForegroundAppResolver.isPackageName(focused)) focused else resumed
+    if (panelFocusIsDecisive(focused)) focused else resumed
+
+/**
+ * المقدّمة عبر **حِزم واجهة النظام**: ستارة الإشعارات أو حوار نظامي يصبح التركيز/المقيم فيهما
+ * (`com.android.systemui`) بلا أن يغادر المستخدم لعبته. تُعاد حينها آخر مقدّمة حاكمة معروفة
+ * ([previous])، فلا تُقرأ واجهة النظام تطبيقًا أماميًّا وتُطوى اللوحة.
+ *
+ * وما سوى حِزم النظام يُعاد كما هو — ومنها `null` (شاشة مطفأة أو قراءة فاشلة): الفشل يبقى فشلًا
+ * ولا يُستبدل بلعبة قديمة.
+ */
+fun panelForegroundIgnoringChrome(foreground: String?, previous: String?): String? =
+    if (foreground != null && foreground in SYSTEM_CHROME_PACKAGES) previous else foreground
+
+/**
+ * المقدّمة بعد احتساب **ضيف النافذة العائمة** الذي فتحناه من اللوحة.
+ *
+ * إن كانت المقدّمة هي `guest` نفسه، واللعبة ما زالت في المكتبة، والسجلّ لم يتجاوز [FloatingGuestStore.TTL_MS]
+ * ⇒ تُقرأ اللعبة هي المقدّمة، فتبقى اللوحة ولا يبدأ عدّ الخمول. وما عدا ذلك تُعاد المقدّمة كما هي:
+ * ضيفٌ منتهٍ أو لعبةٌ أُزيلت أو تطبيقٌ لا علاقة له لا يتنكّر لعبة.
+ */
+fun panelForegroundKeepingGuest(
+    foreground: String?,
+    library: Set<String>,
+    guest: FloatingGuest?,
+    nowMs: Long,
+): String? {
+    if (guest == null || foreground != guest.guest) return foreground
+    if (guest.game !in library) return foreground
+    val age = nowMs - guest.atMs
+    if (age !in 0..FloatingGuestStore.TTL_MS) return foreground
+    return guest.game
+}
 
 /** حالات اللوحة الثلاث. ولا رابعة: كل ما ليس هذين مخفيّ. */
 enum class GamePanelMode {

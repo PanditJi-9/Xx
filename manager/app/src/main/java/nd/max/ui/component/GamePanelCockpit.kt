@@ -131,6 +131,7 @@ import nd.max.core.gamespace.BypassState
 import nd.max.core.gamespace.CockpitModel
 import nd.max.core.gamespace.CubeLayoutMath
 import nd.max.core.gamespace.DisplayVeilTone
+import nd.max.core.gamespace.FloatingGuestStore
 import nd.max.core.gamespace.PortraitLayoutMath
 import nd.max.core.gamespace.GameThermalProfiles
 import nd.max.core.gamespace.GameMemo
@@ -599,7 +600,15 @@ fun GamePanelCockpit(
             launching = null
             when (outcome) {
                 PanelFloatingLauncher.Outcome.Opened -> {
-                    withContext(Dispatchers.IO) { GamePanelPrefs.recordUse(context, app.pkg) }
+                    withContext(Dispatchers.IO) {
+                        GamePanelPrefs.recordUse(context, app.pkg)
+                        // **الضيف العائم يُسجَّل مع لعبته**: حين يلتقط التركيز تضيع اللعبة من
+                        // `mCurrentFocus` فتختفي اللوحة. التسجيل يسمح للخدمة أن تعرف أن هذا
+                        // الضيف فوق لعبة متتبَّعة فتبقيها، بدل أن تحسبها لعبةً أخرى ثم تخفي.
+                        if (trackedPackage != null) {
+                            FloatingGuestStore.record(context, guest = app.pkg, game = trackedPackage)
+                        }
+                    }
                     shelfUses = GamePanelPrefs.shelfUses(context)
                     leave(onCollapse)
                 }

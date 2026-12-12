@@ -178,4 +178,41 @@ class GameSessionPanelTest {
         assertTrue(placement.y + 420 <= 1080 - 48)
         assertEquals(2040, placement.x)
     }
+
+    @Test fun systemChromeFocusNeverOverridesTheResumedGame() {
+        // ستارة الإشعارات تكتب `com.android.systemui` في `mCurrentFocus` واللعبة ما زالت
+        // مقيمة؛ اعتبارها أمامية كان يُخفي اللوحة لحظة النظر إلى الإشعار (عطب المالك).
+        assertFalse(panelFocusIsDecisive("com.android.systemui"))
+        assertFalse(panelFocusIsDecisive("android"))
+        assertFalse(panelFocusIsDecisive(null))
+        assertEquals("com.game.one", preferFocusedPackage("com.game.one", "com.android.systemui"))
+        // ومغادرة اللعبة الحقيقية إلى المشغّل تبقى قاطعة: التركيز ليس كرومًا فيُنفَّذ.
+        assertEquals("com.miui.home", preferFocusedPackage("com.game.one", "com.miui.home"))
+    }
+
+    @Test fun aChromeForegroundFallsBackButAReadFailureDoesNotPretend() {
+        assertEquals("com.game.one", panelForegroundIgnoringChrome("com.android.systemui", "com.game.one"))
+        assertEquals("com.chat.app", panelForegroundIgnoringChrome("com.chat.app", "com.game.one"))
+        // قراءة فاشلة (`null`) لا تُستبدل بلعبة قديمة: القديم لا يُدَّعى أماميًّا.
+        assertNull(panelForegroundIgnoringChrome(null, "com.game.one"))
+    }
+
+    @Test fun aFloatingGuestLaunchedFromThePanelKeepsItsGame() {
+        val now = 1_000_000L
+        val guest = FloatingGuest(guest = "com.chat.app", game = "com.game.one", atMs = now - 1_000)
+        assertEquals("com.game.one", panelForegroundKeepingGuest("com.chat.app", library, guest, now))
+        // غير الضيف المسجَّل لا يتغيّر.
+        assertEquals("com.chat.app", panelForegroundKeepingGuest("com.chat.app", library, null, now))
+        assertEquals("com.game.two", panelForegroundKeepingGuest("com.game.two", library, guest, now))
+        // لعبة الضيف لم تعد في المكتبة، أو انتهت المهلة، أو الطابع الزمني مستقبلي ⟹ لا تعويض.
+        assertEquals("com.chat.app", panelForegroundKeepingGuest("com.chat.app", setOf("com.game.two"), guest, now))
+        assertEquals(
+            "com.chat.app",
+            panelForegroundKeepingGuest("com.chat.app", library, guest.copy(atMs = now - FloatingGuestStore.TTL_MS - 1), now),
+        )
+        assertEquals(
+            "com.chat.app",
+            panelForegroundKeepingGuest("com.chat.app", library, guest.copy(atMs = now + 1), now),
+        )
+    }
 }

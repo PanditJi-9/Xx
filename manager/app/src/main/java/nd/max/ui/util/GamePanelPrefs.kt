@@ -24,13 +24,18 @@ import nd.max.core.gamespace.validGamePackages
  * («قارئ واحد لا قارئان» بمعنى: لا سطح يظهر بلا طلب). فالمجموعة **أسماء حزم مُتحقَّق منها**
  * ([validGamePackages])، فلا يُكتب في المخزن اسم لم يُقرأ من مصدر حقيقي.
  *
+ * ### والافتراضيّ اليوم: كل لعبة مكتشفة — بإلغاء صريح
+ *
+ * كان الافتراضيّ «لا لعبة مُفعَّلة» (تفعيل يدويًّا لكل لعبة)، فاشتكى المالك أن لعبة جديدة لا تعمل
+ * فيها اللوحة إلا بأن يضيفها بنفسه. صارت [KEY_ENABLED] تُملأ بـ[enroll] من **مكتبة الألعاب
+ * المكتشفة نفسها** (`ApplicationInfo.CATEGORY_GAME`/`FLAG_IS_GAME`)، ويبقى إطفاء لعبة قرارًا
+ * محفوظًا في [KEY_DISABLED] لا يمسحه التعداد التالي. و`enabledPackages` يظلّ المصدر الوحيد
+ * لقراءة الخدمة والاختبارات، فلا يُبنى مسار ثانٍ.
+ *
  * ### والأسماء لا الأرقام
  *
  * كما في `FpsOverlayPrefs`/`ProcessOverlayPrefs`: [PanelSide] يُخزَّن **اسمًا**، وقراءته تُسقط
  * إلى الافتراضيّ عند أي اسم لا يُعرف — فلا يُحوَّل جهاز محفوظ من جانب إلى آخر بإعادة ترتيب.
- *
- * والحدّ المعلن: مجموعة فارغة تعني «لا لعبة مُفعَّلة»، وهي الحالة الافتراضية — ولا تُقرأ خطأً
- * كـ«مفعَّل للجميع».
  */
 object GamePanelPrefs {
 
@@ -38,6 +43,7 @@ object GamePanelPrefs {
     private const val PREFS_NAME = "settings"
 
     private const val KEY_ENABLED = "game_panel_enabled"
+    private const val KEY_DISABLED = "game_panel_disabled"
     private const val KEY_SNAP = "game_panel_snap"
     private const val KEY_SIDE = "game_panel_side"
     private const val KEY_HANDLE_Y = "game_panel_handle_y"
@@ -58,6 +64,8 @@ object GamePanelPrefs {
 
     data class State(
         val enabledPackages: Set<String> = emptySet(),
+        /** ألعاب أطفأها المستخدم صراحةً — تُستبعد من كل تعداد لاحق حتى يُعيد تفعيلها. */
+        val disabledPackages: Set<String> = emptySet(),
         val snapEdges: Boolean = true,
         val side: PanelSide = DEFAULT_SIDE,
         /** ارتفاع المقبض كنسبة 0..1 من المدى المتاح؛ سالب = لم يُسحب بعد (الوضع الافتراضي). */
@@ -84,8 +92,12 @@ object GamePanelPrefs {
         val packages = runCatching {
             validGamePackages(p.getStringSet(KEY_ENABLED, emptySet())?.toSet().orEmpty())
         }.getOrDefault(emptySet())
+        val disabled = runCatching {
+            validGamePackages(p.getStringSet(KEY_DISABLED, emptySet())?.toSet().orEmpty())
+        }.getOrDefault(emptySet())
         return State(
             enabledPackages = packages,
+            disabledPackages = disabled,
             snapEdges = p.getBoolean(KEY_SNAP, true),
             side = enumOr(p.getString(KEY_SIDE, null), PanelSide.entries, DEFAULT_SIDE),
             handleY = p.getFloat(KEY_HANDLE_Y, -1f),
@@ -98,12 +110,50 @@ object GamePanelPrefs {
         )
     }
 
-    /** يُفعِّل/يُطفئ لعبة. ويعود `false` بلا ادّعاء نجاح إن رفض المخزن أو كان الاسم غير صالح. */
+    /**
+     * يُفعِّل/يُطفئ لعبة. الإطفاء **قرار محفوظ** ([KEY_DISABLED])، فلا تعيده [enroll] عند أول
+     * تعداد تالٍ. ويعود `false` بلا ادّعاء نجاح إن رفض المخزن أو كان الاسم غير صالح.
+     */
     fun setEnabled(context: Context, pkg: String, enabled: Boolean): Boolean = runCatching {
         val current = load(context)
-        val next = validGamePackages(if (enabled) current.enabledPackages + pkg else current.enabledPackages - pkg)
+        val nextEnabled = validGamePackages(
+            if (enabled) current.enabledPackages + pkg else current.enabledPackages - pkg
+        )
+        val nextDisabled = validGamePackages(
+            if (enabled) current.disabledPackages - pkg else current.disabledPackages + pkg
+        )
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putStringSet(KEY_ENABLED, next)
+            .putStringSet(KEY_ENABLED, nextEnabled)
+            .putStringSet(KEY_DISABLED, nextDisabled)
+            .commit()
+    }.getOrDefault(false)
+
+    /**
+     * يضمّ كل لعبة مكتشفة إلى المفعَّل، ناقص ما أطفأه المستخدم صراحةً. ويعود `true` فقط حين
+     * تغيّرت المجموعة فعلًا، فلا تُكتب ولا تُزامَن ملفّات الرفيق بلا داعٍ في كل تعداد.
+     *
+     * والمصدر هو `enabledPackages` نفسه الذي تقرؤه الخدمة — لا مجموعة ثانية موازية.
+     */
+    fun enroll(context: Context, library: Set<String>): Boolean = runCatching {
+        val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val current = validGamePackages(p.getStringSet(KEY_ENABLED, emptySet())?.toSet().orEmpty())
+        val disabled = validGamePackages(p.getStringSet(KEY_DISABLED, emptySet())?.toSet().orEmpty())
+        val next = validGamePackages(library - disabled)
+        if (next == current) {
+            false
+        } else {
+            p.edit().putStringSet(KEY_ENABLED, next).commit()
+        }
+    }.getOrDefault(false)
+
+    /** يُسقط حزمة أُزيلت من الجهاز من المجموعتين، فلا تبقى في تعداد ولا في إلغاء. */
+    fun forget(context: Context, pkg: String): Boolean = runCatching {
+        val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val enabled = validGamePackages(p.getStringSet(KEY_ENABLED, emptySet())?.toSet().orEmpty()) - pkg
+        val disabled = validGamePackages(p.getStringSet(KEY_DISABLED, emptySet())?.toSet().orEmpty()) - pkg
+        p.edit()
+            .putStringSet(KEY_ENABLED, enabled)
+            .putStringSet(KEY_DISABLED, disabled)
             .commit()
     }.getOrDefault(false)
 

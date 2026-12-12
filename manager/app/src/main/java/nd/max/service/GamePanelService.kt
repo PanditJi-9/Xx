@@ -43,6 +43,8 @@ import nd.max.core.gamespace.GameThermalProfiles
 import nd.max.core.gamespace.PlaySessionStore
 import nd.max.core.gamespace.PlaySessionTracker
 import nd.max.core.gamespace.GamePanelMode
+import nd.max.core.gamespace.FloatingGuestStore
+import nd.max.core.gamespace.GamePanelEnrollment
 import nd.max.core.gamespace.BypassState
 import nd.max.core.gamespace.PanelClockHold
 import nd.max.core.gamespace.PanelClockReader
@@ -60,6 +62,9 @@ import nd.max.core.gamespace.ThermalVerdict
 import nd.max.core.gamespace.PANEL_REFRESH_CHOICES
 import nd.max.core.gamespace.PANEL_IDLE_STOP_GRACE_MS
 import nd.max.core.gamespace.panelSubject
+import nd.max.core.gamespace.panelFocusIsDecisive
+import nd.max.core.gamespace.panelForegroundIgnoringChrome
+import nd.max.core.gamespace.panelForegroundKeepingGuest
 import nd.max.core.daemon.CompanionLiveness
 import nd.max.core.daemon.ModuleWatchman
 import nd.max.core.daemon.RootShellDaemonIo
@@ -314,6 +319,12 @@ class GamePanelService : LifecycleService() {
      */
     private var lastForegroundProbeAtMs = 0L
     private var lastForeground: String? = null
+
+    /**
+     * آخر مقدّمة **حاكمة** (غير واجهة نظام) — يحفظها تغطية ستارة الإشعارات: حين يصبح
+     * `com.android.systemui` هو المقيم/التركيز تُقرأ اللعبة من هنا بدل أن تُطوى اللوحة.
+     */
+    private var lastDecisiveForeground: String? = null
 
     /** بداية سلسلة قراءات «غير لعبة» المتّصلة — أساس مهلة الإيقاف في الخمول. */
     private var idleSinceMs = 0L
@@ -730,10 +741,23 @@ class GamePanelService : LifecycleService() {
                     }
                 }.also { lastForeground = it }
             }
+            // **ستارة الإشعارات ليست تطبيقًا أماميًّا:** حين يصبح `com.android.systemui` هو المقيم
+            // أو صاحب التركيز تُقرأ آخر مقدّمة حاكمة بدله، فلا تُطوى اللوحة عن لعبة قائمة (بلاغ
+            // المالك: «when i want to see the notifications while playing a game»). ثم يُسأل سجلّ
+            // الضيف العائم: تطبيق فتحناه من اللوحة فوق اللعبة لا يُطويها ولا يبدأ عدّ الخمول.
+            val nowMs = android.os.SystemClock.uptimeMillis()
+            val wallNowMs = System.currentTimeMillis()
+            val decisive = panelForegroundIgnoringChrome(foreground, lastDecisiveForeground)
+            if (panelFocusIsDecisive(decisive)) lastDecisiveForeground = decisive
+            val guest = FloatingGuestStore.active(applicationContext, wallNowMs)
+            val effectiveForeground = if (interactive) {
+                panelForegroundKeepingGuest(decisive, library, guest, wallNowMs)
+            } else {
+                null
+            }
             // **الخمول ليس «لا قراءة»:** لا يبدأ العدّ إلّا على مقدّمة مقروءة غير لعبة. أمّا
             // `Unknown` (قراءة فاشلة أو شاشة مطفأة) فلا تُثبت أنّ المستخدم غادر اللعبة.
-            val nowMs = android.os.SystemClock.uptimeMillis()
-            val subjectNow = if (interactive) panelSubject(foreground, library) else PanelSubject.Unknown
+            val subjectNow = if (interactive) panelSubject(effectiveForeground, library) else PanelSubject.Unknown
             if (interactive && subjectNow is PanelSubject.Other) {
                 if (idleSinceMs == 0L) idleSinceMs = nowMs
             } else {
@@ -748,7 +772,7 @@ class GamePanelService : LifecycleService() {
                 enabledPackages = prefs.enabledPackages,
                 side = prefs.side,
                 interactive = interactive,
-                foreground = foreground,
+                foreground = effectiveForeground,
                 library = library,
                 powerSave = powerSave,
                 canRearm = canRearm,
@@ -848,14 +872,28 @@ class GamePanelService : LifecycleService() {
         if (!panelLibraryStale(loadedFor = libraryFor, enabled = enabled, ageMs = now - libraryLoadedAt)) return
         libraryFor = enabled
         libraryLoadedAt = now
-        library = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             runCatching {
                 gameLibrary(
                     GameLibraryAccess.apps(applicationContext),
                     GameLibraryAccess.manual(applicationContext),
                     GameLibraryAccess.excluded(applicationContext)
                 ).map { it.packageName }.toSet()
-            }.getOrElse { library }
+            }.getOrNull()
+        }
+        if (loaded != null) {
+            library = loaded
+            // **كل لعبة مكتشفة تُسلَّح هنا أيضًا**، لا عند التثبيت وحده: المكتبة قد تتغيّر (لعبة
+            // صُنّفت حديثًا، أو لعبة استُثنيت ثم أُعيدت)، والمستقبل قد لا يعمل إن كان التطبيق
+            // مقتولًا وقت البثّ. و`enroll` يعيد `true` فقط عند تغيير حقيقي، فلا كتابة في كل دورة.
+            val enrolledFor = withContext(Dispatchers.IO) {
+                if (GamePanelEnrollment.enroll(applicationContext, loaded, stage = "service")) {
+                    GamePanelPrefs.load(applicationContext).enabledPackages
+                } else {
+                    null
+                }
+            }
+            if (enrolledFor != null) libraryFor = enrolledFor
         }
     }
 
