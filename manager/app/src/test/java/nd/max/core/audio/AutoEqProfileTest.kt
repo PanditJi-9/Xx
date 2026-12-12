@@ -99,10 +99,17 @@ class AutoEqProfileTest {
         val bands = listOf(band(0, 60, maxMb = 300), band(1, 1000), band(2, 12000))
         val targets = AutoEqProfile.bandTargets(curve, bands)
         assertNotNull(targets)
-        // أعلى كسب 6 dB يُطرح، فأوّل نطاق يصل سقفه المعلن (300) لا 600.
-        assertEquals(300, targets!!.getValue(0))
+        // أعلى كسب 6 dB يُطرح، فكل النطاقات قصٌّ أو صفر — لا كسب موجب يُطالب به الجهاز.
+        assertTrue("band0=${targets!!.getValue(0)}", targets.getValue(0) <= 0)
         assertTrue(targets.getValue(1) <= 0)
         assertTrue(targets.getValue(2) < targets.getValue(1))
+    }
+
+    @Test
+    fun targetsAreClampedToTheDeclaredCeiling() {
+        val flat = AutoEqProfile.parse("20 0.0; 2000 0.0", "x")!!
+        val clamped = AutoEqProfile.bandTargets(flat, listOf(band(0, 60, maxMb = -100)))
+        assertEquals(-100, clamped!!.getValue(0))
     }
 
     @Test
