@@ -20,6 +20,8 @@ import androidx.lifecycle.LifecycleService
 import nd.max.R
 import nd.max.core.audio.AudioEffectKind
 import nd.max.core.audio.AudioEffectSession
+import nd.max.core.audio.AudioApplyAttempt
+import nd.max.core.audio.AudioApplyVerification
 import nd.max.core.audio.AudioSessionTracker
 import nd.max.core.audio.AudioSoundPreset
 import nd.max.core.audio.audioPresetValues
@@ -329,86 +331,191 @@ class AudioEffectService : LifecycleService() {
 
         private fun applyCurrentSettingsToSession(sessionId: Int) {
             if (!masterEnabled) return
-            val currentMap = sessionEffects.getOrPut(sessionId) { ConcurrentHashMap<AudioEffectKind, AudioEffectSession>() }
+            val currentMap = sessionEffects.getOrPut(sessionId) {
+                ConcurrentHashMap<AudioEffectKind, AudioEffectSession>()
+            }
+            val attempts = mutableListOf<AudioApplyAttempt>()
 
             // 1. معادل الصوت (Equalizer)
             val hasEq = manualEqBands.any { it != 0 }
             if (hasEq) {
-                runCatching {
-                    val eqSession = currentMap.getOrPut(AudioEffectKind.EQUALIZER) {
-                        AudioEffectSession(AudioEffectKind.EQUALIZER, Equalizer(0, sessionId), sessionId)
-                    }
-                    val eq = eqSession.effect as? Equalizer
-                    if (eq != null) {
-                        eq.enabled = true
-                        val numBands = eq.numberOfBands.toInt()
-                        for (i in 0 until minOf(numBands, manualEqBands.size)) {
-                            val targetMb = (manualEqBands[i] * 100).coerceIn(-1500, 1500).toShort()
-                            eq.setBandLevel(i.toShort(), targetMb)
-                        }
-                    }
-                }
+                attempts += applyEqualizer(currentMap, sessionId)
             } else {
                 currentMap.remove(AudioEffectKind.EQUALIZER)?.let { runCatching { it.release() } }
+                attempts += AudioApplyAttempt(AudioEffectKind.EQUALIZER, requested = false)
             }
 
             // 2. مضخم الجهير (Bass Boost)
             if (bassBoostPercent > 0) {
-                runCatching {
-                    val bbSession = currentMap.getOrPut(AudioEffectKind.BASS_BOOST) {
-                        AudioEffectSession(AudioEffectKind.BASS_BOOST, BassBoost(0, sessionId), sessionId)
-                    }
-                    val bb = bbSession.effect as? BassBoost
-                    if (bb != null) {
-                        bb.enabled = true
-                        val strength = strengthFromPercent(bassBoostPercent).coerceIn(0, 1000).toShort()
-                        bb.setStrength(strength)
-                    }
-                }
+                attempts += applyBassBoost(currentMap, sessionId)
             } else {
                 currentMap.remove(AudioEffectKind.BASS_BOOST)?.let { runCatching { it.release() } }
+                attempts += AudioApplyAttempt(AudioEffectKind.BASS_BOOST, requested = false)
             }
 
             // 3. المحيط المجسم (Virtualizer)
             if (virtualizerPercent > 0) {
-                runCatching {
-                    val virtSession = currentMap.getOrPut(AudioEffectKind.VIRTUALIZER) {
-                        AudioEffectSession(AudioEffectKind.VIRTUALIZER, Virtualizer(0, sessionId), sessionId)
-                    }
-                    val virt = virtSession.effect as? Virtualizer
-                    if (virt != null) {
-                        virt.enabled = true
-                        val strength = strengthFromPercent(virtualizerPercent).coerceIn(0, 1000).toShort()
-                        virt.setStrength(strength)
-                    }
-                }
+                attempts += applyVirtualizer(currentMap, sessionId)
             } else {
                 currentMap.remove(AudioEffectKind.VIRTUALIZER)?.let { runCatching { it.release() } }
+                attempts += AudioApplyAttempt(AudioEffectKind.VIRTUALIZER, requested = false)
             }
 
             // 4. مضخم الصوت الذكي (Loudness Enhancer)
             if (loudnessGainMb > 0) {
-                runCatching {
-                    val loudSession = currentMap.getOrPut(AudioEffectKind.LOUDNESS) {
-                        AudioEffectSession(AudioEffectKind.LOUDNESS, LoudnessEnhancer(sessionId), sessionId)
-                    }
-                    val loud = loudSession.effect as? LoudnessEnhancer
-                    if (loud != null) {
-                        loud.enabled = true
-                        loud.setTargetGain(loudnessGainMb.coerceIn(0, 3000))
-                    }
-                }
+                attempts += applyLoudness(currentMap, sessionId)
             } else {
                 currentMap.remove(AudioEffectKind.LOUDNESS)?.let { runCatching { it.release() } }
+                attempts += AudioApplyAttempt(AudioEffectKind.LOUDNESS, requested = false)
             }
 
+            // **والحكم من القراءة لا من الطلب:** كان السجلّ يقول `applied` بعد الإنشاء والكتابة
+            // بلا قراءة واحدة، فمؤثّر ترفضه المنصّة يُسجَّل «طُبِّق» ولو لم يُكتب فيه شيء.
+            // الآن كل مؤثّر يُقرأ بعد كتابته ويُقارَن بما أُريد، والنتيجة `applied`/`partial`/
+            // `failed`/`unverified` بسبب مكتوب (ADR-07: المجهول ليس نجاحًا).
+            val verdict = AudioApplyVerification.of(sessionId, attempts)
             runCatching {
                 EventLog.audioOp(
                     target = "service_apply_profile",
-                    outcome = "applied",
-                    actual = "session=$sessionId eq=${hasEq} bb=$bassBoostPercent virt=$virtualizerPercent loud=$loudnessGainMb",
+                    outcome = verdict.outcome,
+                    reason = verdict.reason,
+                    actual = verdict.summary,
                 )
             }
+        }
+
+        /** يطبّق المعادل ويقرأ كل درجة من المؤثّر نفسه — أو يسجّل سبب فشل الإنشاء/الكتابة. */
+        private fun applyEqualizer(
+            map: MutableMap<AudioEffectKind, AudioEffectSession>,
+            sessionId: Int,
+        ): AudioApplyAttempt = try {
+            val session = map.getOrPut(AudioEffectKind.EQUALIZER) {
+                AudioEffectSession(AudioEffectKind.EQUALIZER, Equalizer(0, sessionId), sessionId)
+            }
+            val eq = session.effect as? Equalizer
+            if (eq == null) {
+                AudioApplyAttempt(AudioEffectKind.EQUALIZER, requested = true, failure = "kind mismatch")
+            } else {
+                // مؤثّر يعلن صفر درجات يعني «لا شيء طُبِّق» — لا «طُبِّق بنجاح».
+                val applied = minOf(eq.numberOfBands.toInt(), manualEqBands.size)
+                if (applied <= 0) {
+                    AudioApplyAttempt(AudioEffectKind.EQUALIZER, requested = true, failure = "no bands")
+                } else {
+                    eq.enabled = true
+                    val intended = (0 until applied).map { (manualEqBands[it] * 100).coerceIn(-1500, 1500) }
+                    for (band in 0 until applied) {
+                        eq.setBandLevel(band.toShort(), intended[band].toShort())
+                    }
+                    val actual = runCatching {
+                        (0 until applied).map { eq.getBandLevel(it.toShort()).toInt() }
+                    }.getOrNull()
+                    AudioApplyAttempt(
+                        AudioEffectKind.EQUALIZER,
+                        requested = true,
+                        intended = intended,
+                        actual = actual,
+                    )
+                }
+            }
+        } catch (failure: Throwable) {
+            AudioApplyAttempt(
+                AudioEffectKind.EQUALIZER,
+                requested = true,
+                failure = failure.javaClass.simpleName,
+            )
+        }
+
+        /** يطبّق الجهير ويقرأ قوّته الفعلية (`roundedStrength`) — لا يُدّعى تطبيقٌ بلا قراءة. */
+        private fun applyBassBoost(
+            map: MutableMap<AudioEffectKind, AudioEffectSession>,
+            sessionId: Int,
+        ): AudioApplyAttempt = try {
+            val session = map.getOrPut(AudioEffectKind.BASS_BOOST) {
+                AudioEffectSession(AudioEffectKind.BASS_BOOST, BassBoost(0, sessionId), sessionId)
+            }
+            val effect = session.effect as? BassBoost
+            if (effect == null) {
+                AudioApplyAttempt(AudioEffectKind.BASS_BOOST, requested = true, failure = "kind mismatch")
+            } else {
+                effect.enabled = true
+                val intended = strengthFromPercent(bassBoostPercent).coerceIn(0, 1000)
+                effect.setStrength(intended.toShort())
+                val actual = runCatching { effect.roundedStrength.toInt() }.getOrNull()
+                AudioApplyAttempt(
+                    AudioEffectKind.BASS_BOOST,
+                    requested = true,
+                    intended = listOf(intended),
+                    actual = actual?.let { listOf(it) },
+                )
+            }
+        } catch (failure: Throwable) {
+            AudioApplyAttempt(
+                AudioEffectKind.BASS_BOOST,
+                requested = true,
+                failure = failure.javaClass.simpleName,
+            )
+        }
+
+        /** يطبّق المحيط ويقرأ قوّته الفعلية — نفس قاعدة الجهير. */
+        private fun applyVirtualizer(
+            map: MutableMap<AudioEffectKind, AudioEffectSession>,
+            sessionId: Int,
+        ): AudioApplyAttempt = try {
+            val session = map.getOrPut(AudioEffectKind.VIRTUALIZER) {
+                AudioEffectSession(AudioEffectKind.VIRTUALIZER, Virtualizer(0, sessionId), sessionId)
+            }
+            val effect = session.effect as? Virtualizer
+            if (effect == null) {
+                AudioApplyAttempt(AudioEffectKind.VIRTUALIZER, requested = true, failure = "kind mismatch")
+            } else {
+                effect.enabled = true
+                val intended = strengthFromPercent(virtualizerPercent).coerceIn(0, 1000)
+                effect.setStrength(intended.toShort())
+                val actual = runCatching { effect.roundedStrength.toInt() }.getOrNull()
+                AudioApplyAttempt(
+                    AudioEffectKind.VIRTUALIZER,
+                    requested = true,
+                    intended = listOf(intended),
+                    actual = actual?.let { listOf(it) },
+                )
+            }
+        } catch (failure: Throwable) {
+            AudioApplyAttempt(
+                AudioEffectKind.VIRTUALIZER,
+                requested = true,
+                failure = failure.javaClass.simpleName,
+            )
+        }
+
+        /** يطبّق الجهارة ويقرأ `targetGain` الفعلي بالـmB — لا قيمةً من الطلب. */
+        private fun applyLoudness(
+            map: MutableMap<AudioEffectKind, AudioEffectSession>,
+            sessionId: Int,
+        ): AudioApplyAttempt = try {
+            val session = map.getOrPut(AudioEffectKind.LOUDNESS) {
+                AudioEffectSession(AudioEffectKind.LOUDNESS, LoudnessEnhancer(sessionId), sessionId)
+            }
+            val effect = session.effect as? LoudnessEnhancer
+            if (effect == null) {
+                AudioApplyAttempt(AudioEffectKind.LOUDNESS, requested = true, failure = "kind mismatch")
+            } else {
+                effect.enabled = true
+                val intended = loudnessGainMb.coerceIn(0, 3000)
+                effect.setTargetGain(intended)
+                val actual = runCatching { effect.targetGain }.getOrNull()
+                AudioApplyAttempt(
+                    AudioEffectKind.LOUDNESS,
+                    requested = true,
+                    intended = listOf(intended),
+                    actual = actual?.let { listOf(it) },
+                )
+            }
+        } catch (failure: Throwable) {
+            AudioApplyAttempt(
+                AudioEffectKind.LOUDNESS,
+                requested = true,
+                failure = failure.javaClass.simpleName,
+            )
         }
 
         /** يُدمج التحرير على خيط التطبيق — لا يُحرَّر مؤثر أثناء تطبيق مقبض عليه. */
