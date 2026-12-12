@@ -502,7 +502,9 @@ class AudioEffectService : LifecycleService() {
                 effect.enabled = true
                 val intended = loudnessGainMb.coerceIn(0, 3000)
                 effect.setTargetGain(intended)
-                val actual = runCatching { effect.targetGain }.getOrNull()
+                // `targetGain` يُرجَع هنا `Float` (بينما `setTargetGain` يأخذ Int)، فتُحوَّل القراءة
+                // إلى الوحدة نفسها التي طُلب بها قبل المقارنة — وإلا قارنّا تفاحة بملي-بيل عائم.
+                val actual = runCatching { effect.targetGain.toInt() }.getOrNull()
                 AudioApplyAttempt(
                     AudioEffectKind.LOUDNESS,
                     requested = true,
