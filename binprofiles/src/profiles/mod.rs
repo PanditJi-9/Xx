@@ -291,10 +291,10 @@ pub fn eco_mode() {
     // كان `powersave` يُثبّت المعالج على أدنى تردّد فلا تصعد أي نواة عند اللمس، وهذا أصل
     // اللاغ الذي قاسه المالك. والنُسخ القديمة خزّنت `powersave` تلقائيًا في
     // `CPU_GOV_CUSTOM_POWERSAVE` بلا اختيار مستخدم؛ فنميّز الاختيار الحقيقي بـ
-    // `CPU_CUSTOM_DEFAULT`: واجهة Tweak تكتب الحاكم المختار في الخصائص الثلاث معًا.
+    // `CPU_GOV_CUSTOM_DEFAULT`: واجهة Tweak تكتب الحاكم المختار في الخصائص الثلاث معًا.
     // فإن كانت فارغة وقيَم الاقتصاد هي القيمة القديمة، نعود إلى حاكم المنصّة.
     let platform_gov = getprop(CPU_GOV_DEFAULT);
-    let user_default_gov = getprop(CPU_CUSTOM_DEFAULT);
+    let user_default_gov = getprop(CPU_GOV_CUSTOM_DEFAULT);
     let mut powersave_gov = getprop(CPU_GOV_CUSTOM_POWERSAVE);
     let legacy_auto = powersave_gov == "powersave"
         && user_default_gov.is_empty()
