@@ -707,10 +707,23 @@ private fun ScreenTestDialog(onDismiss: () -> Unit) {
 private fun TouchTestDialog(onDismiss: () -> Unit) {
     var pointers by remember { mutableStateOf<Map<PointerId, Offset>>(emptyMap()) }
     var maxPointers by remember { mutableIntStateOf(0) }
+    val sampler = remember { TouchSampler() }
+    var rateHz by remember { mutableIntStateOf(0) }
+    var peakHz by remember { mutableIntStateOf(0) }
+    var sampleCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(250)
+            rateHz = sampler.rateHz() ?: 0
+            peakHz = sampler.peakHz
+            sampleCount = sampler.sampleCount
+        }
+    }
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
     val hint = stringResource(R.string.device_lab_touch_hint)
     val maxText = stringResource(R.string.device_lab_touch_max, maxPointers)
+    val rateHint = stringResource(R.string.device_lab_touch_rate_hint)
     val reset = stringResource(R.string.device_lab_reset)
     val close = stringResource(R.string.device_lab_close)
 
@@ -726,11 +739,20 @@ private fun TouchTestDialog(onDismiss: () -> Unit) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
+                            val hadPointers = pointers.isNotEmpty()
                             val pressed = event.changes
                                 .filter { it.pressed }
                                 .associate { it.id to it.position }
                             pointers = pressed
                             if (pressed.size > maxPointers) maxPointers = pressed.size
+                            val stamps = event.changes
+                                .flatMap { change ->
+                                    change.historical.map { it.uptimeMillis } + change.uptimeMillis
+                                }
+                                .distinct()
+                                .sorted()
+                            sampler.add(stamps)
+                            if (hadPointers && pressed.isEmpty()) sampler.newGesture()
                         }
                     }
                 }
@@ -768,6 +790,35 @@ private fun TouchTestDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (sampleCount > 0) {
+                    Text(
+                        text = stringResource(R.string.device_lab_touch_rate, rateHz),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.device_lab_touch_peak, peakHz),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.device_lab_touch_samples, sampleCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = rateHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.device_lab_touch_rate_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
                 Text(
                     text = hint,
                     style = MaterialTheme.typography.bodySmall,
@@ -782,7 +833,15 @@ private fun TouchTestDialog(onDismiss: () -> Unit) {
                     .padding(MaxSpace.lg),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                TextButton(onClick = { maxPointers = 0 }) {
+                TextButton(
+                    onClick = {
+                        maxPointers = 0
+                        sampler.reset()
+                        rateHz = 0
+                        peakHz = 0
+                        sampleCount = 0
+                    },
+                ) {
                     Icon(Icons.Rounded.RestartAlt, contentDescription = null)
                     Text(reset)
                 }
@@ -1577,10 +1636,11 @@ private fun BatteryTest() {
 // The charging test — six seconds of measurement, not a status label
 // ---------------------------------------------------------------------------
 
-/** قراءة واحدة من مقياس الوقود: العدّاد التراكمي والتيار اللحظي والمستوى. */
+/** قراءة واحدة من مقياس الوقود: العدّاد التراكمي والتيار اللحظي والجهد والمستوى. */
 private data class ChargeReading(
     val chargeUah: Int,
     val currentUa: Int,
+    val voltageMv: Int,
     val level: Int,
     val status: Int,
 )
@@ -1595,6 +1655,8 @@ private fun readCharge(context: Context): ChargeReading {
             ?: Int.MIN_VALUE,
         currentUa = manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
             ?: Int.MIN_VALUE,
+        // الجهد من نفس بثّ البطارية؛ غيابه يمنع الواط ولا يمنع التدفّق المقيس بالعدّاد.
+        voltageMv = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1,
         level = if (level >= 0 && scale > 0) level * 100 / scale else -1,
         status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1,
     )
@@ -1614,14 +1676,18 @@ private fun ChargeTest(attempt: Int) {
     var elapsed by remember { mutableIntStateOf(0) }
     var first by remember { mutableStateOf<ChargeReading?>(null) }
     var last by remember { mutableStateOf<ChargeReading?>(null) }
+    var readings by remember { mutableStateOf<List<ChargeReading>>(emptyList()) }
 
     LaunchedEffect(attempt) {
         elapsed = 0
         last = null
-        first = readCharge(context)
+        readings = emptyList()
+        first = readCharge(context).also { readings = listOf(it) }
         repeat(windowSeconds) { step ->
             delay(1_000)
-            last = readCharge(context)
+            val reading = readCharge(context)
+            last = reading
+            readings = readings + reading
             elapsed = step + 1
         }
     }
@@ -1642,6 +1708,16 @@ private fun ChargeTest(attempt: Int) {
         start.level to end.level
     } else {
         null
+    }
+    val power = chargePowerOf(readings.map { ChargeSample(it.voltageMv, it.currentUa) })
+    val averageWatts = power?.let {
+        String.format(Locale.getDefault(), "%.2f", it.averageW)
+    }
+    val peakWatts = power?.let {
+        String.format(Locale.getDefault(), "%.2f", it.peakW)
+    }
+    val spreadPercent = power?.spreadPercent?.let {
+        String.format(Locale.getDefault(), "%.0f", it)
     }
 
     val flow = when {
@@ -1703,6 +1779,33 @@ private fun ChargeTest(attempt: Int) {
             value = reportedMa?.let {
                 String.format(Locale.getDefault(), "%.0f mA", abs(it))
             } ?: unavailable,
+        )
+        MaxGroupDivider()
+        LabValueRow(
+            title = stringResource(R.string.device_lab_charge_power),
+            value = if (averageWatts != null) {
+                stringResource(R.string.device_lab_charge_power_value, averageWatts)
+            } else {
+                unavailable
+            },
+        )
+        MaxGroupDivider()
+        LabValueRow(
+            title = stringResource(R.string.device_lab_charge_power_peak),
+            value = if (peakWatts != null) {
+                stringResource(R.string.device_lab_charge_power_value, peakWatts)
+            } else {
+                unavailable
+            },
+        )
+        MaxGroupDivider()
+        LabValueRow(
+            title = stringResource(R.string.device_lab_charge_power_spread),
+            value = if (spreadPercent != null) {
+                stringResource(R.string.device_lab_charge_power_spread_value, spreadPercent)
+            } else {
+                unavailable
+            },
         )
     }
 }

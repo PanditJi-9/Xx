@@ -334,6 +334,57 @@ class DeviceLabTestsTest {
         assertEquals("- · -/- · API 34 · kernel -", line)
     }
 
+    @Test
+    fun `the sampling rate is measured from timestamps not guessed`() {
+        assertNull("لا طوابع = لا تردد", samplingRateHz(emptyList()))
+        assertNull("طابع واحد لا يقيس فاصلًا", samplingRateHz(listOf(1_000L)))
+        assertEquals(100, samplingRateHz((0 until 11).map { it * 10L }))
+        assertEquals(500, samplingRateHz((0 until 51).map { it * 2L }))
+        assertNull("طوابع متطابقة مدى صفري", samplingRateHz(listOf(5L, 5L)))
+    }
+
+    @Test
+    fun `the touch sampler prunes the window but keeps the peak`() {
+        val sampler = TouchSampler(windowMs = 1_000L, maxSamples = 64)
+        sampler.add((0 until 11).map { it * 10L })
+        assertEquals(100, sampler.rateHz())
+        assertEquals(11, sampler.sampleCount)
+        sampler.add(listOf(5_000L, 5_010L))
+        // القديم خرج من النافذة، والمعدّل بقي مقروءًا من الطابعين الجديدين.
+        assertEquals(2, sampler.sampleCount)
+        assertEquals(100, sampler.rateHz())
+        assertEquals(100, sampler.peakHz)
+        sampler.newGesture()
+        assertNull("الإيماءة الجديدة تبدأ بلا معدّل", sampler.rateHz())
+        assertEquals("والذروة تبقى عبر الإيماءات", 100, sampler.peakHz)
+        assertEquals(0, sampler.sampleCount)
+        sampler.reset()
+        assertEquals(0, sampler.peakHz)
+    }
+
+    @Test
+    fun `charge power is voltage times current and never a direction claim`() {
+        assertNull(chargePowerOf(emptyList()))
+        assertNull("لا جهد = لا واط", chargePowerOf(listOf(ChargeSample(voltageMv = 0, currentUa = 1_000_000))))
+        assertNull("لا تيار = لا واط", chargePowerOf(listOf(ChargeSample(voltageMv = 5_000, currentUa = 0))))
+        val one = chargePowerOf(listOf(ChargeSample(voltageMv = 5_000, currentUa = 2_000_000)))
+        assertNotNull(one)
+        assertEquals(10.0, one!!.averageW, 1e-6)
+        assertNull("عيّنة واحدة لا تقيس تذبذبًا", one.spreadPercent)
+        val negative = chargePowerOf(listOf(ChargeSample(voltageMv = 5_000, currentUa = -2_000_000)))
+        assertEquals("الإشارة لا تغيّر المقدار", 10.0, negative!!.averageW, 1e-6)
+        val two = chargePowerOf(
+            listOf(
+                ChargeSample(voltageMv = 5_000, currentUa = 2_000_000),
+                ChargeSample(voltageMv = 5_000, currentUa = 1_800_000),
+            ),
+        )
+        assertEquals(9.5, two!!.averageW, 1e-6)
+        assertEquals(10.0, two.peakW, 1e-6)
+        assertEquals(9.0, two.minW, 1e-6)
+        assertEquals(10.0, two.spreadPercent!!, 1e-6)
+    }
+
     private fun labScreenSource(): String {
         val root = listOf(
             File("src/main/java/nd/max"),

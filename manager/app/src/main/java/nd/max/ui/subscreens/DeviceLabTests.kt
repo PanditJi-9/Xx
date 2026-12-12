@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import nd.max.R
 import nd.max.core.lab.LabRecord
 import nd.max.ui.design.MaxTone
+import java.util.TreeSet
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * **كل اختبار يعرضه المختبر، في مكان واحد.**
@@ -225,3 +228,97 @@ fun labReport(
  */
 fun nextUntried(outcomes: Map<LabTestId, LabOutcome>): LabTestId? =
     LabTestId.entries.firstOrNull { (outcomes[it] ?: LabOutcome.NOT_RUN) == LabOutcome.NOT_RUN }
+
+// ---------------------------------------------------------------------------
+// قياسات المختبر — حسابٌ خالص يُختبر بلا جهاز
+// ---------------------------------------------------------------------------
+
+/** عيّنة شحن كما تعطيها المنصّة: الجهد بالملي فولت والتيار بالميكرو أمبير. */
+internal data class ChargeSample(val voltageMv: Int, val currentUa: Int)
+
+/** قدرة الشحن المقيسة: المتوسّط والذروة والأدنى، ونسبة التذبذب بينها. */
+internal data class ChargePower(
+    val averageW: Double,
+    val peakW: Double,
+    val minW: Double,
+    val spreadPercent: Double?,
+    val samples: Int,
+)
+
+/**
+ * **القدرة من الجهد والتيار، لا من حالة الشحن.** طريقة `dumpsys battery` تعرض جهدًا وتيارًا،
+ * وحاصل ضربهما هو الواط — لكن إشارة التيار تختلف بين الأجهزة، فنأخذ **المقدار** هنا، ويبقى
+ * الاتجاه لعدّاد الشحنة كما كان. وما لا جهد له أو لا تيار له يُستبعد ولا يُحسب صفرًا.
+ */
+internal fun chargePowerOf(samples: List<ChargeSample>): ChargePower? {
+    val watts = samples.mapNotNull { sample ->
+        val mv = sample.voltageMv.takeIf { it > 0 } ?: return@mapNotNull null
+        val ua = sample.currentUa
+            .takeIf { it != 0 && it != Int.MIN_VALUE } ?: return@mapNotNull null
+        mv / 1000.0 * (abs(ua) / 1_000_000.0)
+    }
+    if (watts.isEmpty()) return null
+    val peak = watts.max()
+    val low = watts.min()
+    return ChargePower(
+        averageW = watts.average(),
+        peakW = peak,
+        minW = low,
+        // **التذبذب نسبةٌ من الذروة لا فرق خام:** 10W→9W تفاوت 10٪، و40W→36W أيضًا 10٪،
+        // فيُقارن الشاحنان بمعيار واحد. وعيّنة واحدة لا تذبذب لها، فالقيمة غائبة لا صفر.
+        spreadPercent = if (watts.size >= 2 && peak > 0.0) (peak - low) / peak * 100.0 else null,
+        samples = watts.size,
+    )
+}
+
+/**
+ * **تردّد اللمس من أزمنة الأحداث نفسها.** تُمرَّر الأزمنة مرتّبة تصاعديًّا (مللي ثانية من
+ * الإقلاع)؛ والتردّد = عدد الفواصل ÷ مدّتها. وما لا فاصل له (عيّنة واحدة أو أزمنة متطابقة)
+ * لا يُدّعى له تردّد، فيرجع `null` لا صفرًا.
+ */
+internal fun samplingRateHz(stamps: List<Long>): Int? {
+    if (stamps.size < 2) return null
+    val span = stamps.last() - stamps.first()
+    if (span <= 0L) return null
+    return ((stamps.size - 1) * 1000.0 / span).roundToInt().coerceAtLeast(1)
+}
+
+/**
+ * نافذة لمس متحرّكة: تحتفظ بآخر [windowMs] من الأزمنة، وتقيس التردّد الحالي وتتذكّر أعلى
+ * ذروة. ولا ساعة هنا: التقليم نسبةً إلى **آخر عيّنة** لا إلى الوقت الحاضر، فالاختبار حتميّ
+ * ولا يعتمد على `SystemClock`.
+ */
+internal class TouchSampler(
+    private val windowMs: Long = 3_000L,
+    private val maxSamples: Int = 4_096,
+) {
+    private val stamps = TreeSet<Long>()
+
+    /** أعلى تردّد ظهر في أي إيماءة منذ آخر [reset] — يبقى بعد رفع الإصبع. */
+    var peakHz: Int = 0
+        private set
+
+    val sampleCount: Int get() = stamps.size
+
+    fun add(timestamps: Collection<Long>) {
+        timestamps.filterTo(stamps) { it >= 0L }
+        if (stamps.isEmpty()) return
+        val latest = stamps.last()
+        // `headSet` يستثني الحدّ نفسه، فنافذة ٣٠٠٠ms تُبقي العيّنة التي عمرها ٣٠٠٠ بالضبط.
+        stamps.headSet(latest - windowMs).clear()
+        while (stamps.size > maxSamples) stamps.pollFirst()
+        samplingRateHz(stamps.toList())?.let { if (it > peakHz) peakHz = it }
+    }
+
+    fun rateHz(): Int? = samplingRateHz(stamps.toList())
+
+    /** إيماءة جديدة: تُفرغ النافذة وتبقي الذروة، فالذروة إنجاز لا حالة لحظية. */
+    fun newGesture() {
+        stamps.clear()
+    }
+
+    fun reset() {
+        stamps.clear()
+        peakHz = 0
+    }
+}

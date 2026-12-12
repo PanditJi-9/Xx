@@ -4113,7 +4113,7 @@
     <string name="device_lab_report_device">الجهاز: %1$s</string>
     <string name="device_lab_report_build">التطبيق %1$s · الوحدة %2$s</string>
 <string name="device_lab_section_charge">اختبار الشحن</string>
-<string name="device_lab_charge_desc">ستّ ثوانٍ من القياس: ما تكسبه البطارية فعلًا أو تفقده. والاتجاه من عدّاد الشحنة لا من إشارة المقياس.</string>
+<string name="device_lab_charge_desc">ستّ ثوانٍ من القياس: ما تكسبه البطارية فعلًا أو تفقده، والقدرة المنقولة. الاتجاه من عدّاد الشحنة، والواط من الجهد × التيار المُعلَن (مقدارًا)، فلا يُدّعى عند غياب الجهد.</string>
 <string name="device_lab_charge_flow">التدفّق</string>
 <string name="device_lab_charge_measuring">قياس… %1$d ث</string>
 <string name="device_lab_charge_in">%1$s mA داخلة</string>
@@ -4125,6 +4125,11 @@
 <string name="device_lab_charge_level_delta">%1$d%% → %2$d%%</string>
 <string name="device_lab_charge_unchanged">بلا تغيّر</string>
 <string name="device_lab_charge_reported">التيار المُعلَن</string>
+<string name="device_lab_charge_power">القدرة (فولت × أمبير)</string>
+<string name="device_lab_charge_power_value">%1$s واط</string>
+<string name="device_lab_charge_power_peak">ذروة القدرة</string>
+<string name="device_lab_charge_power_spread">تذبذب القدرة</string>
+<string name="device_lab_charge_power_spread_value">%1$s%% من الذروة</string>
 <string name="device_lab_charge_again">أعد القياس</string>
 <string name="device_lab_wifi_off">Wi-Fi مغلق، فلا شيء يُقرأ.</string>
 <string name="device_lab_wifi_unreadable">لم يُعِد النظام شيئًا مقروءًا هذه المرة.</string>
@@ -4187,6 +4192,11 @@
 <string name="device_lab_touch_hint">المس أي مكان بإصبع أو أكثر</string>
 <string name="device_lab_fingers">%1$d أصابع</string>
 <string name="device_lab_touch_max">أكثر عدد ظهر: %1$d</string>
+<string name="device_lab_touch_rate">التردد: %1$d هرتز</string>
+<string name="device_lab_touch_peak">الذروة: %1$d هرتز</string>
+<string name="device_lab_touch_samples">%1$d عيّنة في ٣ ثوانٍ</string>
+<string name="device_lab_touch_rate_hint">حرّك إصبعًا لقياس معدّل الإبلاغ</string>
+<string name="device_lab_touch_rate_note">يُقاس من الطوابع الزمنية التاريخية للمس؛ قد تجمع المنصّة الأحداث، فهذا حدّ أدنى.</string>
 <string name="device_lab_screen_hint">اضغط لتغيير اللون</string>
 <string name="device_lab_buttons_hint">اضغط أي زر عتاد. قد يعترض النظام أزرار الصوت.</string>
 <string name="device_lab_last_key">آخر زر: %1$s</string>

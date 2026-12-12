@@ -4173,7 +4173,7 @@
     <string name="device_lab_report_device">Device: %1$s</string>
     <string name="device_lab_report_build">App %1$s · module %2$s</string>
 <string name="device_lab_section_charge">Charging test</string>
-<string name="device_lab_charge_desc">Six seconds of measurement: what the battery actually gains or loses. Direction comes from the charge counter, not from the gauge\'s sign.</string>
+<string name="device_lab_charge_desc">Six seconds of measurement: what the battery actually gains or loses, and the power it moves. Direction comes from the charge counter; watts are voltage × reported current (magnitude), so they stay silent when voltage is missing.</string>
 <string name="device_lab_charge_flow">Flow</string>
 <string name="device_lab_charge_measuring">Measuring… %1$d s</string>
 <string name="device_lab_charge_in">%1$s mA in</string>
@@ -4185,6 +4185,11 @@
 <string name="device_lab_charge_level_delta">%1$d%% → %2$d%%</string>
 <string name="device_lab_charge_unchanged">unchanged</string>
 <string name="device_lab_charge_reported">Reported current</string>
+<string name="device_lab_charge_power">Power (V × A)</string>
+<string name="device_lab_charge_power_value">%1$s W</string>
+<string name="device_lab_charge_power_peak">Peak power</string>
+<string name="device_lab_charge_power_spread">Power spread</string>
+<string name="device_lab_charge_power_spread_value">%1$s%% of peak</string>
 <string name="device_lab_charge_again">Measure again</string>
 <string name="device_lab_wifi_off">Wi-Fi is off, so there is nothing to read.</string>
 <string name="device_lab_wifi_unreadable">The system returned nothing readable this time.</string>
@@ -4247,6 +4252,11 @@
 <string name="device_lab_touch_hint">Touch anywhere with one or more fingers</string>
 <string name="device_lab_fingers">%1$d fingers</string>
 <string name="device_lab_touch_max">Most seen: %1$d</string>
+<string name="device_lab_touch_rate">Sampling: %1$d Hz</string>
+<string name="device_lab_touch_peak">Peak: %1$d Hz</string>
+<string name="device_lab_touch_samples">%1$d samples in 3 s</string>
+<string name="device_lab_touch_rate_hint">Move a finger to measure the report rate</string>
+<string name="device_lab_touch_rate_note">Measured from historical touch timestamps; the system may batch events, so this is a lower bound.</string>
 <string name="device_lab_screen_hint">Tap to change colour</string>
 <string name="device_lab_buttons_hint">Press any hardware key. Volume keys may be intercepted by the system.</string>
 <string name="device_lab_last_key">Last key: %1$s</string>
