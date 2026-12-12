@@ -9,7 +9,7 @@
 - إصدار الكتالوج: **1**
 - المداخل: **88**
 - المرشّحون: **162**
-- غير المُخطَّط: **19**
+- غير المُخطَّط: **21**
 
 ## المداخل
 
@@ -1072,6 +1072,7 @@
 | `/sys/class/kgsl/kgsl-3d0/min_clock_mhz` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
 | `/sys/class/leds/vibrator` | READ_ONLY_PROBE | — |
 | `/sys/class/leds/vibrator/device` | READ_ONLY_PROBE | — |
+| `/sys/class/misc/mali0/device/devfreq` | READ_ONLY_PROBE | مجلّد مرآة devfreq لـMali على Samsung: يُعدَّد ثم تُقرأ عُقده؛ المجلّد نفسه ليس عقدة تحكّم |
 | `/sys/class/power_supply/battery/capacity` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
 | `/sys/class/power_supply/battery/status` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
 | `/sys/class/thermal/thermal_zone0/temp` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
@@ -1082,4 +1083,5 @@
 | `/sys/devices/system/cpu/cpufreq/policy0/scaling_governor` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
 | `/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
 | `/sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
+| `/sys/kernel/gpu` | READ_ONLY_PROBE | قاعدة مسارات ساعة GPU على Samsung: يُختبر وجودها وتُبنى منها العقد؛ المجلّد نفسه لا يُقرأ ولا يُكتب |
 | `/sys/kernel/gpu/gpu_max_clock` | READ_ONLY_PROBE | يُقرأ لكتالوج عُقد التشخيص (قراءة فقط)؛ لا مقبض تحكّم ولا كتابة مقصودة |
