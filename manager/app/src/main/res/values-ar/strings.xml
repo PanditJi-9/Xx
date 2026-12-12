@@ -4655,4 +4655,14 @@
     <string name="storage_care_sheet_search_clear">امحُ بحث السرد</string>
     <string name="storage_care_sheet_no_match">لا عنصر يطابق هذا البحث.</string>
     <string name="storage_care_sheet_search_scope">البحث يرشّح هذا السرد وحده؛ والتنظيف يبقى على الفئة كلها.</string>
+
+    <string name="max_audio_autoeq_title">تصحيح السمّاعات</string>
+    <string name="max_audio_autoeq_note">استورد ملفّ AutoEq ‏(.txt أو .csv) لتُكتب منحنياته على نطاقات المعادل المقيسة.</string>
+    <string name="max_audio_autoeq_no_eq">المعادل غير مقروء على هذا الجهاز، فلا يمكن كتابة تصحيح.</string>
+    <string name="max_audio_autoeq_import">استيراد</string>
+    <string name="max_audio_autoeq_reading">جارٍ القراءة…</string>
+    <string name="max_audio_autoeq_unreadable">تعذّرت قراءة الملفّ.</string>
+    <string name="max_audio_autoeq_invalid">لا يوجد منحنى AutoEq في هذا الملفّ.</string>
+    <string name="max_audio_autoeq_applied">طُبِّق %1$s</string>
+    <string name="max_audio_autoeq_failed">لم يُطبَّق — %1$s: %2$s</string>
 </resources>

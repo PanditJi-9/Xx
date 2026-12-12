@@ -4709,4 +4709,14 @@
     <string name="session_notify_similar">about the same</string>
     <string name="session_notify_first">first sessions — no baseline yet</string>
     <string name="session_notify_unusable">too short to compare</string>
+
+    <string name="max_audio_autoeq_title">Headphone correction</string>
+    <string name="max_audio_autoeq_note">Import an AutoEq profile (.txt or .csv) and write its curve to the measured equalizer bands.</string>
+    <string name="max_audio_autoeq_no_eq">The equalizer is not readable on this device, so a correction cannot be written.</string>
+    <string name="max_audio_autoeq_import">Import</string>
+    <string name="max_audio_autoeq_reading">Reading…</string>
+    <string name="max_audio_autoeq_unreadable">The file could not be read.</string>
+    <string name="max_audio_autoeq_invalid">No AutoEq curve was found in this file.</string>
+    <string name="max_audio_autoeq_applied">Applied %1$s</string>
+    <string name="max_audio_autoeq_failed">Not applied — %1$s: %2$s</string>
 </resources>

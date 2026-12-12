@@ -69,6 +69,38 @@ class AudioPresetController(private val backend: AudioEffectBackend) {
             unavailable, transaction.failedRestore)
     }
 
+    /**
+     * يطبّق منحنى تصحيح سمّاعة (AutoEq) على المعادل وحده، **بمعاملة واحدة كمعاملة النمط**:
+     * خط أساس قبل أي كتابة، واسترجاع عند أوّل رفض. ولا يمسّ بقية المؤثّرات، ولا يخزّن المنحنى
+     * كنمطٍ يمكن «مقارنته» — فالاستيراد فعلٌ واحد لا حالة A/B مخفيّة.
+     */
+    fun applyEqCurve(
+        curve: AutoEqCurve,
+        sessions: Map<AudioEffectKind, AudioEffectSession>,
+        token: () -> String,
+        record: (String, AudioKnobVerdict, String) -> Unit,
+    ): AudioPresetApplyResult {
+        val kind = AudioEffectKind.EQUALIZER
+        val session = sessions[kind] ?: return AudioPresetApplyResult(false, AudioEffectReason.NOT_ATTACHED)
+        if (session.hasControl != true) return AudioPresetApplyResult(false, AudioEffectReason.NOT_ATTACHED)
+        val eq = backend.readEq(session) ?: return AudioPresetApplyResult(false, AudioEffectReason.PARAM_UNREADABLE)
+        val bands = AutoEqProfile.bandTargets(curve, eq.bands)
+            ?: return AudioPresetApplyResult(false, AudioEffectReason.PARAM_UNREADABLE)
+        val live = read(sessions)
+        if (!live.containsKey("${kind.token}/enabled")) {
+            return AudioPresetApplyResult(false, AudioEffectReason.PARAM_UNREADABLE)
+        }
+        val plan = linkedMapOf<String, Int>()
+        plan["${kind.token}/enabled"] = 1
+        bands.forEach { (index, value) -> plan["${kind.token}/band/$index"] = value }
+        val transaction = audioPresetTransaction(audioPresetOrderedTargets(plan), live) { key, value ->
+            write(key, value, sessions, token, record)
+        }
+        return AudioPresetApplyResult(
+            transaction.applied, transaction.reason, failedRestore = transaction.failedRestore,
+        )
+    }
+
     /** Read-only check against the currently selected side of A/B. Does not enable or attach effects. */
     fun diagnose(sessions: Map<AudioEffectKind, AudioEffectSession>, originalSound: Boolean): List<AudioPresetDiagnostic> {
         val live = read(sessions)

@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import nd.max.core.audio.AutoEqApplyOutcome
+import nd.max.core.audio.AutoEqCurve
 import nd.max.core.audio.AudioPresetController
 import nd.max.core.audio.AudioPresetApplyResult
 import nd.max.core.audio.AudioSoundPreset
@@ -109,6 +111,10 @@ class AudioStudioViewModel @Inject constructor(
     var state by mutableStateOf(AudioStudioUiState())
         private set
 
+    /** آخر محاولة لتصحيح سمّاعة — `null` حين لم تُجرَّب بعد، والسبب رمزٌ يُترجم عند العرض. */
+    var autoEqOutcome by mutableStateOf<AutoEqApplyOutcome?>(null)
+        private set
+
     /** One audit identity across writes; the arbiter owns per-knob intent. */
     private val auditToken = "audio-studio"
     private val writes = AtomicLong(0L)
@@ -123,6 +129,34 @@ class AudioStudioViewModel @Inject constructor(
     private val sessions = linkedMapOf<AudioEffectKind, AudioEffectSession>()
     private val presetController = AudioPresetController(effects)
     private val presetLock = Mutex()
+
+    /**
+     * يطبّق منحنى AutoEq مقروءًا — **عبر المعاملة نفسها** التي يمرّ بها النمط، لا بمسار كتابة ثانٍ.
+     * ولا يغيّر النمط المختار إلى نمطٍ مخترع: المعادل صار مخصّصًا، فيُعلن `OFF` صادقًا.
+     */
+    fun applyAutoEq(curve: AutoEqCurve) {
+        if (state.presetBusy) return
+        val current = sessions.toMap()
+        state = state.copy(presetBusy = true, presetDiagnostics = null)
+        autoEqOutcome = null
+        viewModelScope.launch {
+            try {
+                presetLock.withLock {
+                    val result = withContext(Dispatchers.IO) {
+                        try {
+                            presetController.applyEqCurve(curve, current, ::nextToken, ::recordAudioOp)
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { AudioPresetApplyResult(false, AudioEffectReason.PARAM_UNREADABLE) }
+                    }
+                    if (result.applied) {
+                        updatePresetReadings(result)
+                        state = state.copy(soundPreset = AudioSoundPreset.OFF)
+                    }
+                    autoEqOutcome = AutoEqApplyOutcome(curve.name, result.applied, result.reason)
+                }
+            } finally { state = state.copy(presetBusy = false) }
+        }
+    }
 
     fun applySoundPreset(preset: AudioSoundPreset, intensity: Int = state.presetIntensity, context: Context? = null) =
         changeSound(context, preset, intensity, null)

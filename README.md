@@ -737,6 +737,7 @@ require stays in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), which remai
 | [VMTouch](https://github.com/hoytech/vmtouch) | (c) 2009-2023 Doug Hoyte and contributors | BSD-3-Clause |
 | [COPG](https://github.com/AlirezaParsi/COPG) | AlirezaParsi | Apache-2.0 |
 | [Islandify](https://github.com/bughunter11/Islandify) | (c) 2026 bughunter11 | MIT |
+| [Lunaris DolbyUI](https://github.com/project-sm7435/packages_apps_LunarisDolby) | (C) 2024-2026 Lunaris AOSP | Apache-2.0 |
 | [Anthropic Skills — frontend-design](https://github.com/anthropics/skills) | Anthropic | Apache-2.0 |
 | [taste-skill — design-taste-frontend](https://github.com/Leonxlnx/taste-skill) | (c) 2026 Leonxlnx | MIT |
 | [OpenCode Skills — writing-for-agents](https://github.com/tanveerabid/opencode-skills) | (c) 2026 Tanveer Abid | MIT |

@@ -451,6 +451,14 @@ private fun AudioEngineTab(
         onInteractionChange = onInteractionChange,
     )
 
+    // **تصحيح السمّاعات (AutoEq):** ملفّ يُستورد فيُكتب على نطاقات المعادل المقيسة — بمعاملة
+    // واحدة وخط أساس، لا بحلقة كتابات لا تُرجَع.
+    AudioAutoEqSection(
+        snapshot = state.eq,
+        outcome = viewModel.autoEqOutcome,
+        onApply = viewModel::applyAutoEq,
+    )
+
     // المقابض الأربعة في شبكةٍ واحدة بمسافةٍ واحدة — كانت صفّين بفاصل قسمٍ كامل بينهما
     Column(
         modifier = Modifier.fillMaxWidth(),
