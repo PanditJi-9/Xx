@@ -30142,3 +30142,18 @@ Mali — **غير مُتحقَّقة**؛ القياس هنا بنيويّ وحك
 
 **الترخيص:** لا كود منقول من أي مرجع؛ تعديل في شيفرتنا القائمة وقاعدة نقية جديدة، ولا صفّ جديد في
 `THIRD_PARTY_NOTICES` أو `Credits`.
+
+**AU-10 — تصحيح السمّاعات (AutoEq) وحكم البناء (2026-12-12):** عُولج عطل CI المسمّى `docs/CAPABILITIES.md قديم`
+بإعادة توليد المستند، ثم عطل `license_audit` (`hidden_origin_under_proprietary_header`) بضمّ مسار المستودع
+وكلمة `licensed Apache-2.0` في السطر الذي يقرؤه المصنّف، ثم توقّع خاطئ في `AutoEqProfileTest` (نطاق 60Hz
+تحت قمة 6dB ⇒ ≈−1.43dB لا سقف النطاق). أُضيف قسم «تصحيح السمّاعات» في تبويب المحرّك: ملفّ AutoEq يُقرأ
+بمنتقي مستندات، يُحلَّل في `core/audio/AutoEqProfile` (نقاط GraphicEQ + Preamp + CSV)، يُحوَّل إلى نطاقات
+المعادل المقيسة باستيفاء لوغاريتميّ وقصٍّ فقط، ويُكتب بمعاملة `AudioPresetController.applyEqCurve` واحدة
+(خط أساس + استرجاع). نصوص `values/`+`values-ar/` فقط، و٩ اختبارات JVM. **البناء `49039266319` على
+`b84dc09a` = success.**
+
+**الترخيص:** `Fleur-Project/ViPER4Android-Miuix` = **GPL-3.0** ⇒ صفر كود ولم يُذكر في الفضل. `LunarisDolby`
+= Apache-2.0 في رأس كل ملفّ ⇒ كُيَّف شكل منحنى AutoEq، والفضل في `README → Credits` و`PROVENANCE`
+(`APACHE_DERIVED`). `VD171/COPG-VD` = **AGPL-3.0** ⇒ لا كود ولا ملفّات؛ وهو أيضًا مستوى الوحدة الشاملة
+(`COPG-VD.json`, scope/engines/resetprop) لا بديلًا لـ`COPG.json` في شاشة per-app. **الباقي:** الشاشة
+والاستيراد لم يُجرَّبا على جهاز؛ و`resource_compile` محليًّا غير قابل للتشغيل (aapt2 x86 يعيد -4)، وحكمه من CI.
