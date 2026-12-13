@@ -67,7 +67,13 @@ documentfile = "1.1.0"
 material = "1.14.0"
 coreSplashscreen = "1.2.0"
 # ودجات الشاشة الرئيسية (Glance) — نواة الودجات الرسمية الحديثة (RemoteViews عبر Compose).
-glance = "1.2.0"
+# **١٫١٫١ مقصودة ولا تُرفع إلى ١٫٢٫٠ بلا قرار:** ١٫٢٫٠ تسحب `androidx.work:work-runtime-ktx`
+# وتُرسم الودجة عبر جلسة WorkManager. وهذا البناء يحذف `androidx.startup.InitializationProvider`
+# عمدًا (بيانه في AndroidManifest) فلا تُهيَّأ WorkManager، فتفشل كل تحديثات الودجات في السجل:
+# `BroadcastReceiver execution failed: WorkManager is not initialized properly` — قيس على
+# جهاز المالك ٢٠٢٦-١٢-١٣ (لا `views=` في dumpsys appwidget، ولا ودجة تُرسم). و١٫١٫١ لا تحمل
+# أي مرجع إلى WorkManager أو جلسات، وتحدّث الودجة داخل `goAsync` مباشرةً.
+glance = "1.1.1"
 
 [libraries]
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
