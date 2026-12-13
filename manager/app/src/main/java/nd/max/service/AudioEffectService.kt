@@ -25,6 +25,7 @@ import nd.max.core.audio.AudioApplyVerification
 import nd.max.core.audio.AudioSessionTracker
 import nd.max.core.audio.AudioSoundPreset
 import nd.max.core.audio.audioPresetValues
+import nd.max.core.audio.eqGainsForBands
 import nd.max.core.audio.scaledBy
 import nd.max.core.audio.strengthFromPercent
 import nd.max.core.platform.EventLog
@@ -82,6 +83,22 @@ class AudioEffectService : LifecycleService() {
         @Volatile
         var loudnessGainMb: Int = 0
             private set
+
+        /**
+         * عدّاد التطبيق وآخر حكمٍ قاسته الخدمة على الجلسة العامة.
+         *
+         * **لماذا في الخدمة لا في الواجهة:** كانت الواجهة تعقد معاملةً ثانية للمؤثّرات نفسها،
+         * فتنازع الخدمة على ملكية الجلسة ٠ وتُرفض `control-not-owned-by-us`، بينما الخدمة
+         * تكتب بنجاح. صارت الخدمة المالك الوحيد، وهذا الحكم (المقروء بعد كل كتابة) مرآتها.
+         */
+        @Volatile
+        private var applyGeneration: Long = 0L
+
+        @Volatile
+        private var lastApplyVerdict: AudioApplyVerification.Verdict? = null
+
+        fun applyReport(): Pair<Long, AudioApplyVerification.Verdict?> =
+            applyGeneration to lastApplyVerdict
 
         const val CHANNEL_ID = "maxmanager_audio_effect_service"
         const val NOTIF_ID = 9030
@@ -181,7 +198,15 @@ class AudioEffectService : LifecycleService() {
         /** الوصفة تُنسخ إلى قيم المحرّك مرة واحدة، فيقرأ التطبيق ما سيُسمع لا ما كُتب في الواجهة. */
         private fun applyPresetValues(preset: AudioSoundPreset, intensity: Int) {
             val values = audioPresetValues(preset).scaledBy(intensity)
-            manualEqBands = values.eqGainsDb
+            // **عدد النطاقات يبقى عدد المحرّك:** جداول الوصفة ٧ قيم، والجهاز يعلن ٥ (بلوتوث)
+            // أو ١٠. وكانت الوصفة تُسند كما هي فيصير `manualEqBands` ٧ عناصر: تُرسم ٧ نقاط
+            // على محورٍ من ١٠، ويُكتب للجهاز أول ٥ من ٧ بدل منحنى ٥ نطاقات مُقحَّم. فالإقحام
+            // هنا يحفظ العدد ويوزّع المنحنى على ما يعلنه الجهاز فعلًا.
+            manualEqBands = if (values.eqGainsDb.isEmpty()) {
+                List(manualEqBands.size) { 0 }
+            } else {
+                eqGainsForBands(values.eqGainsDb, manualEqBands.size)
+            }
             bassBoostPercent = values.bassPercent
             virtualizerPercent = values.virtualizerPercent
             loudnessGainMb = values.loudnessMb
@@ -250,6 +275,27 @@ class AudioEffectService : LifecycleService() {
             } else {
                 applyCurrentSettingsToAllSessions()
             }
+        }
+
+        /**
+         * إرجاع المعالجة إلى الحياد مع إبقاء المفتاح العام على حاله.
+         *
+         * **ولا نستعمل `applyPresetValues(OFF)`:** قيم الوصفة `OFF` في
+         * [audioPresetValues] تحمل `eqGainsDb` فارغة، فتكسر افتراض عشرة نطاقات. ولا نستعمل
+         * `stop()` أيضًا: كان يُطفئ المفتاح العام كلّه، فيظنّ المستخدم أنّ «Off» تعني إيقاف
+         * المحرّك، ثم يُعيد تشغيله فيعود آخر نمطٍ من التفضيلات — فيسمع معالجةً ويرى «Off».
+         * فالمعنى هنا صريح: الحياد في القيم، والمحرّك كما اختاره صاحبه.
+         */
+        fun clearPreset(context: Context) {
+            rememberContext(context)
+            manualEqBands = List(manualEqBands.size) { 0 }
+            bassBoostPercent = 0
+            virtualizerPercent = 0
+            loudnessGainMb = 0
+            activePreset = AudioSoundPreset.OFF
+            engineLoaded = true
+            persistNow()
+            if (isRunning) applyCurrentSettingsToAllSessions()
         }
 
         fun updateEqualizerBand(bandIndex: Int, gainDb: Int) {
@@ -374,6 +420,11 @@ class AudioEffectService : LifecycleService() {
             // الآن كل مؤثّر يُقرأ بعد كتابته ويُقارَن بما أُريد، والنتيجة `applied`/`partial`/
             // `failed`/`unverified` بسبب مكتوب (ADR-07: المجهول ليس نجاحًا).
             val verdict = AudioApplyVerification.of(sessionId, attempts)
+            // الجلسة ٠ هي التي تعني «الصوت المسموع» في هذا البناء؛ تُثبَّت وحدها مرآةً للواجهة.
+            if (sessionId == 0) {
+                lastApplyVerdict = verdict
+                applyGeneration++
+            }
             runCatching {
                 EventLog.audioOp(
                     target = "service_apply_profile",

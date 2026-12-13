@@ -39,20 +39,27 @@ object SharedHardwareOwnershipStore {
     class Journal internal constructor(internal val intents: MutableList<Intent>) {
         fun winner(key: String): Intent? = intents.asSequence()
             .filter { it.key == key }
-            .maxWithOrNull(
-                compareBy<Intent> { it.owner.priority }
-                    .thenBy { it.requestId }
-            )
+            .maxWithOrNull(winnerOrder)
 
         fun winners(): List<Intent> = intents
             .groupBy(Intent::key)
             .values
-            .mapNotNull { contenders ->
-                contenders.maxWithOrNull(
-                    compareBy<Intent> { it.owner.priority }
-                        .thenBy { it.requestId }
-                )
-            }
+            .mapNotNull { contenders -> contenders.maxWithOrNull(winnerOrder) }
+
+        /**
+         * ترتيب الفائز: الأولوية، ثم **أحدث نيّة**، ثم رمز الطلب.
+         *
+         * وكان `requestId` وحده يفصل بين نيّتين من الأولوية نفسها — وهو **نصّ**
+         * (`key|OWNER|audio-studio:N`) يُقارَن معجميًّا، فـ`audio-studio:9` يفوز على
+         * `audio-studio:10`…`:89` إلى الأبد. قِيس على الجهاز: كل شرائح الأنماط تُرفض
+         * `preempted-by-GLOBAL_PROFILE` لأن نيّة قديمة لم تُحرَّر بقيت «الأكبر» نصًّا.
+         * والزمن يُقدَّم على النصّ لأن الأخير هو النيّة الفعلية؛ وهذا يوافق قاعدة
+         * `ControlOwnership.acquire` نفسها: الأولوية نفسها ⇒ الأحدث يأخذ الملكية.
+         */
+        private val winnerOrder: Comparator<Intent> =
+            compareBy<Intent> { it.owner.priority }
+                .thenBy { it.updatedAtMs }
+                .thenBy { it.requestId }
 
         fun replaceToken(intent: Intent) {
             intents.removeAll { it.key == intent.key && it.token == intent.token }

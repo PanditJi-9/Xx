@@ -136,7 +136,7 @@ fun CyberCurveEqualizer(
     bands: List<Int>,
     enabled: Boolean,
     onBandChange: (bandIndex: Int, gainDb: Int) -> Unit,
-    activePreset: AudioSoundPreset,
+    activePreset: AudioSoundPreset?,
     onPresetSelect: (AudioSoundPreset) -> Unit,
     presetLabel: @Composable (AudioSoundPreset) -> String,
     onInteractionChange: (Boolean) -> Unit = {},

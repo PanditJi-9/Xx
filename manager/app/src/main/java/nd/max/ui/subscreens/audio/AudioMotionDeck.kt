@@ -11,11 +11,12 @@
  * **LunarisDolby** — `project-sm7435/packages_apps_LunarisDolby`, branch `16.2`, licensed
  * **Apache-2.0** in its own file headers. This is a rework, not a copy: the source drew a fixed
  * decorative gaussian shape and animated it forever; here every bar draws **a reading we have** —
- * the live spectrum when capture runs, otherwise the target EQ curve — and the motion stops when
- * the engine is idle. The credit is in `README.md` → Credits and `docs/PROVENANCE.md`.
+ * the live spectrum when capture runs, otherwise the target EQ curve. The credit is in
+ * `README.md` → Credits and `docs/PROVENANCE.md`.
  *
- * ولا حركة بلا معنى: `active` تُشتقّ من حالة المحرّك المقروءة، فإن لم يعمل المحرّك سكن الشريط
- * (شكلٌ ينبض على محرّكٍ متوقّف كذبٌ بصريّ — ADR-07).
+ * **والحركة دائمة بطلب المالك (٢٠٢٦-١٢-١٣):** «اجعل متحرك دائمًا سواء تم تفعيل زر أم لا».
+ * فالشريط لا يسكن، لكن **سعة الحركة تصدق**: خمولٌ ب±٥٪ لا يُقرأ معالجةً جارية، و±١٢٪ حين
+ * يعمل المحرّك. أما الشكل الساكن تمامًا فكان يُقرأ عطلًا في الشاشة، لا صدقًا.
  */
 package nd.max.ui.subscreens.audio
 
@@ -152,8 +153,11 @@ private fun AudioWaveBanner(
                 }
                 else -> 0.35f
             }
-            // موجة خفيفة حول القراءة، بلا تضخيم: سقفها ١٢٪ من الارتفاع.
-            val wave = if (active) 0.88f + 0.12f * sin(phase + index * 0.35f) else 0.9f
+            // **والشريط لا يسكن أبدًا (طلب المالك):** حركة الخمول مقصودة بذاتها — دليل حياةٍ
+            // للقراءة لا ادّعاء معالجة؛ وسعتها ±٥٪ فقط، وحين يعمل المحرّك ±١٢٪. والسكون التام
+            // كان يُقرأ عطلًا في الشاشة.
+            val wave = if (active) 0.88f + 0.12f * sin(phase + index * 0.35f)
+            else 0.94f + 0.05f * sin(phase + index * 0.30f)
             val level = (source * wave).coerceIn(0.06f, 1f)
             val barHeight = height * level
             drawRoundRect(
@@ -189,7 +193,8 @@ private fun AudioEqGlyph(active: Boolean, modifier: Modifier = Modifier) {
         val barWidth = slot * 0.5f
         for (index in 0 until count) {
             val base = 0.3f + index * 0.12f
-            val level = if (active) (base * (0.5f + swell)).coerceIn(0.12f, 1f) else base
+            val level = if (active) (base * (0.5f + swell)).coerceIn(0.12f, 1f)
+            else (base * (0.90f + 0.14f * swell)).coerceIn(0.10f, 1f)
             val barHeight = height * level
             drawRoundRect(
                 color = color,

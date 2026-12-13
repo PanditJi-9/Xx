@@ -91,6 +91,7 @@ import nd.max.core.audio.audioEffectSupport
 import nd.max.core.audio.audioKnobNotAttempted
 import nd.max.core.audio.pruneProfileForCapabilities
 import nd.max.core.audio.slugOf
+import nd.max.core.audio.strengthFromPercent
 import nd.max.core.platform.EventLog
 import nd.max.ui.util.AudioEffectPrefs
 import javax.inject.Inject
@@ -172,41 +173,107 @@ class AudioStudioViewModel @Inject constructor(
 
     private fun changeSound(context: Context?, preset: AudioSoundPreset, intensity: Int, original: Boolean?) {
         if (state.presetBusy || state.presetDiagnosticBusy || (original != null && preset == AudioSoundPreset.OFF)) return
-        val current = sessions.toMap()
         state = state.copy(presetBusy = true, presetDiagnostics = null)
         viewModelScope.launch {
             try {
                 presetLock.withLock {
-                    val result = withContext(Dispatchers.IO) {
-                        val record: (String, AudioKnobVerdict, String) -> Unit = ::recordAudioOp
-                        try {
-                            if (original == null) presetController.apply(preset, intensity, current, ::nextToken, record)
-                            else presetController.compare(original, current, ::nextToken, record)
-                        } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { AudioPresetApplyResult(false, AudioEffectReason.PARAM_UNREADABLE) }
-                    }
-                    updatePresetReadings(result)
-                    if (result.applied) {
-                        state = state.copy(soundPreset = preset,
-                            presetIntensity = intensity, comparingOriginal = original ?: false)
+                    if (original == null) {
+                        // **الصوت لا ينتظر تحقّق الواجهة:** الخدمة هي المالك الوحيد للمؤثّرات،
+                        // وتحقّقها يقرأ كل مؤثّر بعد كتابته ويقول حكمه في `service_apply_profile`.
+                        // وكانت الشرائح لا تصل إليها إلا بعد معاملةٍ ثانية تنازع الخدمة على الملكية
+                        // فتُرفض (`preempted-by-GLOBAL_PROFILE` / `control-not-owned-by-us`)،
+                        // فيبقى الصوت كما هو بينما المستخدم يظنّ أنه اختار.
                         if (context != null) {
-                            if (preset != AudioSoundPreset.OFF && original != true) {
-                                // `setPreset` لا `start`: كلاهما يشغّل الخدمة، لكن `setPreset` يحسب
-                                // قيم النمط في محرّك التشغيل فورًا. `start` كانت تُشغّل الخدمة
-                                // وتترك القيم القديمة حتى يقرأها `onStartCommand` من النيّة —
-                                // فتفوز قيم الجلسة السابقة على النمط المختار لحظات.
-                                nd.max.service.AudioEffectService.setPreset(context, preset, intensity)
-                            } else if (preset == AudioSoundPreset.OFF) {
-                                nd.max.service.AudioEffectService.stop(context)
+                            withContext(Dispatchers.IO) {
+                                if (preset == AudioSoundPreset.OFF) {
+                                    nd.max.service.AudioEffectService.clearPreset(context)
+                                } else {
+                                    nd.max.service.AudioEffectService.setPreset(context, preset, intensity)
+                                }
                             }
-                            state = state.copy(
-                                masterEnabled = nd.max.service.AudioEffectService.masterEnabled,
-                            )
+                        }
+                        reflectEngineTargets(intensity)
+                    } else {
+                        val current = sessions.toMap()
+                        val result = withContext(Dispatchers.IO) {
+                            val record: (String, AudioKnobVerdict, String) -> Unit = ::recordAudioOp
+                            try {
+                                presetController.compare(original, current, ::nextToken, record)
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { AudioPresetApplyResult(false, AudioEffectReason.PARAM_UNREADABLE) }
+                        }
+                        updatePresetReadings(result)
+                        if (result.applied) {
+                            state = state.copy(soundPreset = preset,
+                                presetIntensity = intensity, comparingOriginal = original)
+                            if (context != null) {
+                                if (preset != AudioSoundPreset.OFF && !original) {
+                                    nd.max.service.AudioEffectService.setPreset(context, preset, intensity)
+                                } else if (preset == AudioSoundPreset.OFF) {
+                                    nd.max.service.AudioEffectService.clearPreset(context)
+                                }
+                                state = state.copy(
+                                    masterEnabled = nd.max.service.AudioEffectService.masterEnabled,
+                                )
+                            }
                         }
                     }
                 }
             } finally { state = state.copy(presetBusy = false) }
         }
+    }
+
+    /**
+     * يردّ الواجهة إلى **قيم المحرّك التي ستُسمع** فور قبول الخدمة للوصفة.
+     *
+     * الأرقام من ساكنات الخدمة لا من جلسات الـViewModel: تلك جلساتٌ ثانية تنازع الخدمة على
+     * الجلسة العامة، ولذلك كانت تُقرأ `control-not-owned-by-us` بينما الخدمة تكتب بنجاح.
+     * والقيم هنا **مستهدفة** (`manualEqBands` هو ما يُكتب للمؤثّر) لا استجابةً مقيسة، ويبقى
+     * الحكم المقيس في سجلّ الخدمة كما هو.
+     */
+    private fun reflectEngineTargets(intensity: Int) {
+        val engine = nd.max.service.AudioEffectService
+        val levels = engine.manualEqBands
+        val eq = state.eq?.let { snapshot ->
+            snapshot.copy(
+                bands = snapshot.bands.mapIndexed { index, band ->
+                    band.copy(levelMb = levels.getOrNull(index)?.times(100))
+                },
+            )
+        }
+        val bass = engine.bassBoostPercent
+        val virtualizer = engine.virtualizerPercent
+        val loudness = engine.loudnessGainMb
+        val strengths = state.strengths + mapOf(
+            AudioEffectKind.BASS_BOOST to AudioStrengthSnapshot(
+                kind = AudioEffectKind.BASS_BOOST,
+                supported = true,
+                value = strengthFromPercent(bass),
+            ),
+            AudioEffectKind.VIRTUALIZER to AudioStrengthSnapshot(
+                kind = AudioEffectKind.VIRTUALIZER,
+                supported = true,
+                value = strengthFromPercent(virtualizer),
+            ),
+            AudioEffectKind.LOUDNESS to AudioStrengthSnapshot(
+                kind = AudioEffectKind.LOUDNESS,
+                supported = true,
+                value = loudness,
+            ),
+        )
+        state = state.copy(
+            soundPreset = engine.activePreset,
+            presetIntensity = intensity,
+            masterEnabled = engine.masterEnabled,
+            eq = eq,
+            strengths = strengths,
+            enabled = state.enabled + mapOf(
+                AudioEffectKind.EQUALIZER to levels.any { it != 0 },
+                AudioEffectKind.BASS_BOOST to (bass > 0),
+                AudioEffectKind.VIRTUALIZER to (virtualizer > 0),
+                AudioEffectKind.LOUDNESS to (loudness > 0),
+            ),
+        )
     }
 
     fun diagnoseSound() {

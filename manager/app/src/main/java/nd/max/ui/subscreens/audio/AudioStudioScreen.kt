@@ -438,7 +438,12 @@ private fun AudioEngineTab(
     CyberCurveEqualizer(
         bands = eqBands,
         enabled = masterEnabled,
-        activePreset = activePreset,
+        // **لا شريحة مختارة فوق منحنًى مخصّص:** كان «Off» يبقى مختارًا بعد سحب أي نطاق،
+        // فيقرأ المستخدم أنفسه «بلا معالجة» بينما المنحنى −١٢ dB — وهو ما صوّره المالك.
+        // و«Off» يبقى مختارًا حين يكون المنحنى مستويًا فعلًا.
+        activePreset = activePreset.takeIf {
+            it != AudioSoundPreset.OFF || eqBands.all { band -> band == 0 }
+        },
         onBandChange = { bandIndex, gainDb ->
             val updated = eqBands.toMutableList()
             if (bandIndex in updated.indices) {

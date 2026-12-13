@@ -214,21 +214,18 @@ fun CyberAudioVortex(
                 modifier = Modifier.size(VortexStageSize),
                 contentAlignment = Alignment.Center,
             ) {
-                // **النبض يتبع الصوت لا المفتاح (قياس ٢٠٢٦-١١-١٦):** كان يُركَّب متى
-                // `power > 0.01f` أي متى كان المفتاح العام مفتوحًا، فنبضت الهالة والموجة
-                // **بلا جلسة صوت واحدة**. قِيس على الشاشة ساكنة: ٦٤٫٤٪ من نواة
-                // (RenderThread ٣٥٫٦٪) — تسخينٌ لا يقابله صوت. صار `live` شرطًا،
-                // والحالة الخاملة تحتفظ بهالة ساكنة (`breathe = 0.5f`) فلا يُفقد المعنى.
-                if (power > 0.01f) {
-                    VortexLivePulse(
-                        accent = accent,
-                        strength = power,
-                        live = live,
-                        orbRadius = VortexOrbRadius,
-                        stageRadius = VortexStageRadius,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                // **النبض دائمًا (طلب المالك ٢٠٢٦-١٢-١٣)، بكلفةٍ لا تعود:** الهالة الشعاعية
+                // لا تُرسم إلا مع صوتٍ حيّ؛ وفي الخمول حلقةٌ رقيقة تتنفّس فقط. وكان الشرط
+                // `power > 0.01f` يجعل الشاشة المطفأة جامدة، بينما الهالة كانت تنبض بلا جلسة
+                // وحدها (٦٤٫٤٪ من نواة — قياس ٢٠٢٦-١١-١٦).
+                VortexLivePulse(
+                    accent = accent,
+                    strength = power,
+                    live = live,
+                    orbRadius = VortexOrbRadius,
+                    stageRadius = VortexStageRadius,
+                    modifier = Modifier.fillMaxSize(),
+                )
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val stroke = 3.dp.toPx()
@@ -325,7 +322,8 @@ fun CyberAudioVortex(
     }
 }
 
-/** هالة تتنفّس خلف الزر، وموجة تتّسع من حافته وتتلاشى. تُرسم فقط والجهاز مُشغَّل. */
+/** هالة تتنفّس خلف الزر، وموجة تتّسع من حافته وتتلاشى. الهالة والموجة مع الصوت الحيّ فقط؛
+ *  وفي الخمول حلقة رقيقة تتنفّس — الشاشة حيّة دائمًا، والهالة الغالية لا تُدفع بلا صوت. */
 @Composable
 private fun VortexLivePulse(
     accent: Color,
@@ -335,18 +333,19 @@ private fun VortexLivePulse(
     stageRadius: Dp,
     modifier: Modifier = Modifier,
 ) {
-    // نبضٌ وغلافٌ حول زرّ التشغيل: يُقرآن فقط والجهاز يعمل، ويتوقّفان كلّيًّا حين
-    // يطلب النظام تقليل الحركة. الحالة الساكنة تحمل المعنى نفسه (هالة + حلقة).
+    // نبضٌ وغلافٌ حول زرّ التشغيل: يعملان دائمًا بطلب المالك، ويتوقّفان كلّيًّا حين يطلب
+    // النظام تقليل الحركة. وفي الخمول حلقة Stroke رقيقة بدل الهالة الشعاعية — كانت الهالة
+    // وحدها تستهلك ٦٤٫٤٪ من نواة بلا جلسة صوت (قياس ٢٠٢٦-١١-١٦).
     val animationsEnabled = rememberAnimationsEnabled()
     val breathe: Float
     val wave: Float
-    if (animationsEnabled && live) {
+    if (animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "vortex_live")
         breathe = transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "vortex_breathe",
@@ -368,20 +367,30 @@ private fun VortexLivePulse(
     Canvas(modifier = modifier) {
         val orbPx = orbRadius.toPx()
         val stagePx = stageRadius.toPx()
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(accent.copy(alpha = (0.14f + 0.12f * breathe) * strength), Color.Transparent),
-                center = center,
+        if (live) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = (0.14f + 0.12f * breathe) * strength), Color.Transparent),
+                    center = center,
+                    radius = stagePx,
+                ),
                 radius = stagePx,
-            ),
-            radius = stagePx,
-            center = center,
-        )
-        drawCircle(
-            color = accent.copy(alpha = 0.5f * (1f - wave) * strength),
-            radius = orbPx + (stagePx - orbPx) * wave,
-            center = center,
-            style = Stroke(width = 2.dp.toPx()),
-        )
+                center = center,
+            )
+            drawCircle(
+                color = accent.copy(alpha = 0.5f * (1f - wave) * strength),
+                radius = orbPx + (stagePx - orbPx) * wave,
+                center = center,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+        } else {
+            // حلقة خمول: تتّسع وتضيق بنبضٍ بطيء، وتُرى أيضًا والمفتاح مطفأ.
+            drawCircle(
+                color = accent.copy(alpha = 0.10f + 0.10f * breathe),
+                radius = orbPx + (stagePx - orbPx) * (0.55f + 0.10f * breathe),
+                center = center,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+        }
     }
 }
