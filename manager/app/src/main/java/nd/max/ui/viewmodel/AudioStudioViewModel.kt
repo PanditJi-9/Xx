@@ -232,7 +232,8 @@ class AudioStudioViewModel @Inject constructor(
      * الحكم المقيس في سجلّ الخدمة كما هو.
      */
     private fun reflectEngineTargets(intensity: Int) {
-        val engine = nd.max.service.AudioEffectService
+        // `Companion` صراحةً: اسم الصنف وحده ليس تعبيرًا في Kotlin، والساكنات تعيش في رفيقه.
+        val engine = nd.max.service.AudioEffectService.Companion
         val levels = engine.manualEqBands
         val eq = state.eq?.let { snapshot ->
             snapshot.copy(
