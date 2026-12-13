@@ -1022,23 +1022,49 @@ object GpuHardwareBackend {
      * from selecting and transacting the same hardware a second time.
      */
     fun applyValidated(live: Device, request: Request, io: Io = SystemIo): TransactionResult {
-        val error = validate(live, request)
+        // **التثبيت يُحوَّل إلى ما يستطيعه الجهاز قبل التحقّق وقبل التوجيه.**
+        //
+        // قيس على جهاز المالك (٢٠٢٦-١٢-١٣ · `13000000.mali`): السلّم يعلن 780 MHz بينما `max_freq`
+        // الحيّ يقرأ 754، فكان الطلب يُكتب كما هو ثم يقصّه السقف، فيُقرأ مدىً غير المطلوب، فتُعاد
+        // الحالة السابقة وتظهر «رفض العتاد» بلا رقم. والتحويل إلى أعلى درجة معلنة ≤ السقف الحيّ
+        // يجعل الصدق أعلى: يُثبَّت 754 فعلًا (قيس: فهرس 21 ⇒ GED `21 754000`) ويُقاس الساعة عليه.
+        // ويُوضع هنا لا داخل `applyDevfreq` لأن التثبيت على MediaTek يمرّ بـ`MtkGpuFixedIndex.pin`.
+        val effective = clampPinToLiveCeiling(live, request)
+        val error = validate(live, effective)
         if (error != null) return TransactionResult(request, live, false, false, error = error)
         return when {
             // مسارا القفل الثابت يسكنان `MtkGpuFixedIndex` (فصل ملف بحجم الحدّ وبكائنه الأصلي):
             // تحرير الفهرس، أو تثبيت درجة واحدة بفهرسها.
-            request.releaseLock -> MtkGpuFixedIndex.release(live, request, io)
+            effective.releaseLock -> MtkGpuFixedIndex.release(live, effective, io).copy(requested = request)
             // **التثبيت على MediaTek يمرّ بفهرس OPP متى كان مكتوبًا ومفهرَسًا.** قياس المالك على
             // rodin (٢٠٢٦-١١-٢٦): `fix_target_opp_index = 30` ثبّت الساعة فعلًا (GED: `30 520000`)
             // بينما `cur_freq` على عقدة devfreq بقي 260000000 — فهي واجهة لا تتبع الساعة. وكان
             // التثبيت يُوجَّه إلى `min == max` على devfreq ويُتحقَّق منه بـ`cur_freq` العالق فيُرفض دائمًا.
             // ويبقى devfreq لجهاز بلا قفل فهرس أو بتردد لا فهرس له.
-            request.minFreq != null && request.minFreq == request.maxFreq &&
+            effective.minFreq != null && effective.minFreq == effective.maxFreq &&
                 live.mtkFixedIndexPath != null && live.mtkLockWritable && live.unitTrusted &&
-                live.mtkOppIndexByFrequency.containsKey(request.minFreq) ->
-                MtkGpuFixedIndex.pin(live, request, io)
-            else -> applyDevfreq(live, request, io)
+                live.mtkOppIndexByFrequency.containsKey(effective.minFreq) ->
+                MtkGpuFixedIndex.pin(live, effective, io).copy(requested = request)
+            else -> applyDevfreq(live, effective, io).copy(requested = request)
         }
+    }
+
+    /**
+     * يحوّل تثبيتًا فوق سقف العقدة الحيّ إلى أعلى درجة معلنة لا تتجاوزه.
+     *
+     * ويُبقي [request] كما هو حين لا تحويل: تثبيت داخل السقف، أو مدىً، أو تثبيت بلا سقف مقروء.
+     * والدالة صافية على `Device` و`Request`، فتُختبر على JVM بلا عقدة ولا جهاز.
+     */
+    internal fun clampPinToLiveCeiling(live: Device, request: Request): Request {
+        val pin = request.minFreq?.takeIf { it == request.maxFreq } ?: return request
+        val plan = GpuPinCeiling.resolve(pin, live.maxFreq, live.writeableFrequencies, live.minFreq)
+        val clamped = (plan as? GpuPinCeiling.Pin.Clamped)?.hz ?: return request
+        // ولا يُبدَّل الطلب بدرجة لا يقبلها فحص الكتابة نفسه: القائمة المقبولة في [validate]
+        // هي سلّم العقدة إن كانت العقدة تقبل سقفًا، وإلا الكتالوج المدمج. تحويلٌ إلى درجة
+        // لا تقبلها هذه القائمة كان سيبدّل رفضًا مفهومًا (`unsupported-frequency`) برفضٍ جديد.
+        val accepted = if (live.devfreqCeilingWritable) live.writeableFrequencies else live.frequencies
+        if (clamped !in accepted) return request
+        return request.copy(minFreq = clamped, maxFreq = clamped)
     }
 
     /**
@@ -1148,6 +1174,10 @@ object GpuHardwareBackend {
         val measured = pinnedHz?.let { actual?.let { live -> measurePinnedClock(it, live, io) } }
         val clockVerified = pinnedHz != null && measured != null && clockAgrees(pinnedHz, measured.hz)
         val clockMismatch = pinnedHz != null && measured != null && !clockVerified
+        // **وقراءة الساعة المتعذّرة تُسمّى ولا تُدفن في الرسالة العامة.** الطلب الثابت الذي لم
+        // تُقبل عقدته ولم تُقرأ ساعته لا يُعرف أيهما أخفق؛ وكان يظهر «تعذّر التحقّق» وحده. والآن
+        // يُقال `pin-unreadable` صريحًا، فيعرف المستخدم أن العتاد لم يُعطِ قراءة لا أنه رفض.
+        val pinUnreadable = wrote && pinnedHz != null && measured == null
         if (wrote && (clockVerified || (nodeSatisfied && !clockMismatch))) {
             return TransactionResult(request, actual, true, true)
         }
@@ -1188,6 +1218,7 @@ object GpuHardwareBackend {
             error = when {
                 !rollbackVerified -> "apply-and-rollback-failed"
                 clockMismatch -> "pin-clock-mismatch"
+                pinUnreadable -> GpuCeilingPolicy.PinVerdict.UNREADABLE.token
                 heldCap != null -> heldCap
                 else -> "apply-not-verified-baseline-restored"
             },

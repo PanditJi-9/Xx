@@ -1102,6 +1102,8 @@ private fun reasonRes(reason: String?): Int = when (reason) {
     // قفل OPP كُتب، لكن الساعة المقاسة لم تطابقه: الفهرس صدى لا تردد، وقد أعاد المسار
     // الحالة السابقة. بلا هذا السطر كان المستخدم يرى «تعذّر تنفيذ الطلب بأمان» بلا سبب.
     "pin-clock-mismatch" -> R.string.max_gpu_reason_pin_clock_mismatch
+    // الفهرس كُتب وتعذّرت قراءة الساعة: لا يُدَّعى نجاح ولا يُدفن السبب في الرسالة العامة.
+    "pin-unreadable" -> R.string.max_gpu_reason_pin_unreadable
     // سقف المنصّة أو قفل OPP هو ما منع الطلب: يُسمّى بدل «تعذّر تنفيذ الطلب بأمان» العامّ.
     "gpu-ceiling-held" -> R.string.max_gpu_reason_ceiling_held
     "gpu-opp-lock-held" -> R.string.max_gpu_reason_opp_lock_held

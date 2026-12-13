@@ -235,8 +235,15 @@ class GpuStudioViewModel @Inject constructor(
 
     fun stageLock(frequency: Long) {
         val governor = state.pending?.governor
-        val request = GpuHardwareBackend.Request(frequency, frequency, governor)
         val device = state.device ?: return
+        // **التثبيت يُعرض على ما يستطيعه الجهاز.** طلبٌ فوق السقف الحيّ كان يُعرض كما هو ثم
+        // يُكتب فيقصّه السقف، فيُقرأ مدىً غير المطلوب فتُعاد الحالة السابقة — وهو نصّ ما رآه
+        // المالك: «رفض العتاد» عند طلب 780 بينما السقف الحيّ 754. فيُحوَّل هنا قبل التحقّق
+        // وقبل العرض إلى أعلى درجة معلنة ≤ السقف، ويبقى التحويل في المحرّك نفسه احتياطًا.
+        val request = GpuHardwareBackend.clampPinToLiveCeiling(
+            device,
+            GpuHardwareBackend.Request(frequency, frequency, governor),
+        )
         val error = GpuHardwareBackend.validate(device, request)
         state = if (error == null) {
             state.copy(
