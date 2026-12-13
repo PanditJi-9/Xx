@@ -52,7 +52,10 @@ object SidePanelArmedStore {
         fun logDetail(): String = "reason=$reason packages=$packages wrote=$wrote ok=$ok"
     }
 
-    fun sync(enabledPackages: Set<String>): Outcome {
+    fun sync(enabledPackages: Set<String>): Outcome =
+        GameSpaceHost.bridge().syncSidePanelArmed(enabledPackages)
+
+    internal fun syncDirect(enabledPackages: Set<String>): Outcome {
         val wanted = SidePanelArmed.encode(enabledPackages)
         val count = SidePanelArmed.decode(wanted).size
         val current = RootFileAccess.read(MaxManagerPaths.SIDE_PANEL_ARMED).orEmpty()

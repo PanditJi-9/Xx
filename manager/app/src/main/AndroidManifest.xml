@@ -146,8 +146,13 @@
         android:name="nd.max.permission.MANAGE"
         android:protectionLevel="signature" />
     <uses-permission android:name="nd.max.permission.MANAGE" />
+    <permission
+        android:name="nd.max.permission.GAMESPACE_BRIDGE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="nd.max.permission.GAMESPACE_BRIDGE" />
 
     <queries>
+        <package android:name="nd.max.gamespace" />
         <package android:name="org.frknkrc44.hma_oss" />
         <!-- قراءة حالة الجزيرة الأصلية (كشف فقط): بلا هذا الإعلان يخفي Android 11+ الحزم. -->
         <package android:name="com.miui.systemui" />
@@ -474,6 +479,15 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Displays a collapsible side panel for the foreground game" />
+        </service>
+
+        <service
+            android:name=".service.GameSpaceBridgeService"
+            android:exported="true"
+            android:permission="nd.max.permission.GAMESPACE_BRIDGE">
+            <intent-filter>
+                <action android:name="nd.max.action.GAMESPACE_BRIDGE" />
+            </intent-filter>
         </service>
 
         <service

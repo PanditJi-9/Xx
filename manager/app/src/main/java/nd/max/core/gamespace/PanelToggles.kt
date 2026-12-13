@@ -220,13 +220,17 @@ object PanelToggles {
      * بأول تعديل — فيظهر المفتاح في اللوحة ويغيب عن شاشة اللمس (أو العكس) على الجهاز نفسه.
      * والاكتشاف الآن من المالك الواحد: [TouchControlBackend.discover]، وهو الذي يكتب أيضًا.
      */
-    fun touchAvailable(): Boolean {
+    fun touchAvailable(): Boolean = GameSpaceHost.bridge().isTouchBoostAvailable()
+
+    internal fun touchAvailableDirect(): Boolean {
         if (!GameRootGate.allowed()) return false
         val found = TouchControlBackend.discover()
         return found.hasBoostNode || found.vendorTransportPresent
     }
 
-    fun touchOn(): Boolean = PropertyUtils.get(MaxManagerProps.Touch.BOOST) == "1"
+    fun touchOn(): Boolean = GameSpaceHost.bridge().isTouchBoostOn()
+
+    internal fun touchOnDirect(): Boolean = PropertyUtils.get(MaxManagerProps.Touch.BOOST) == "1"
 
     /**
      * يطبّق عبر مالك اللمس الواحد، ولا يحفظ التفضيل إلا إن لم تُرفض الكتابة ولم يغب المزوّد.
@@ -234,7 +238,9 @@ object PanelToggles {
      * والحفظ مشروط بـ[TouchControlBackend.Attempt.persistable] — أي «نجحت» أو «لا شيء يُفعَل
      * الآن» (`DEFERRED` عند عقدة تحمل المطلوب أصلًا)، لا «رُفضت» ولا «لا مزوّد».
      */
-    fun setTouch(on: Boolean) {
+    fun setTouch(on: Boolean) = GameSpaceHost.bridge().setTouchBoost(on)
+
+    internal fun setTouchDirect(on: Boolean) {
         if (!GameRootGate.allowed()) return
         val attempt = TouchControlBackend.reconcile(on)
         if (attempt.persistable) PropertyUtils.set(MaxManagerProps.Touch.BOOST, if (on) "1" else "0")

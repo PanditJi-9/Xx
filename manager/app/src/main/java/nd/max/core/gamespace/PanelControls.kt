@@ -22,8 +22,10 @@ object PanelControls {
     private const val PROFILE_FILE = "/data/adb/.config/MaxManager/API/current_profile"
     private const val BYPASS_FILE = "/data/adb/.config/MaxManager/bypasschgconfig/bypasschg"
 
-    /** من خيط IO. */
-    fun read(): PanelControlState {
+    /** من خيط IO. يمرّ عبر [GameSpaceHost] كي يعمل مستقلًا أو مرتبطًا بـ MaxManager. */
+    fun read(): PanelControlState = GameSpaceHost.bridge().readPanelControlState()
+
+    internal fun readDirect(): PanelControlState {
         val auto = PropertyUtils.get(MaxManagerProps.Conf.AI_ENABLED, "0") != "0"
         val profile = RootFileAccess.read(PROFILE_FILE)?.trim()?.takeIf { it in setOf("1", "2", "3") }
         val bypass = when {
@@ -39,12 +41,17 @@ object PanelControls {
      * @param autoKnown حالة «تلقائي» إن كان المنادي يعرفها لتوّه (اللوحة تعرضها كل دورة): فلا تُعاد
      *   قراءتها بنداءين `getprop` وقراءة جذرية قبل كل تبديل — وهي بالضبط ما كان يؤخّر أول لحظة.
      */
-    fun applyProfile(id: String, autoKnown: Boolean? = null): Boolean {
-        if (autoKnown ?: read().auto) return false
+    fun applyProfile(id: String, autoKnown: Boolean? = null): Boolean =
+        GameSpaceHost.bridge().applyPerformanceProfile(id, autoKnown)
+
+    internal fun applyProfileDirect(id: String, autoKnown: Boolean? = null): Boolean {
+        if (autoKnown ?: readDirect().auto) return false
         return ProfileApplier.apply(id)
     }
 
-    fun setBypass(on: Boolean): Boolean {
+    fun setBypass(on: Boolean): Boolean = GameSpaceHost.bridge().setBypassCharging(on)
+
+    internal fun setBypassDirect(on: Boolean): Boolean {
         // وضع Shizuku/Basic لا يلمس الجذر: الرفض معلن (false) لا تنفيذ صامت بصدفة جذر مُخزَّنة.
         if (!GameRootGate.allowed()) return false
         val value = if (on) "1" else "0"

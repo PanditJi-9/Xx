@@ -106,8 +106,11 @@ object PanelClockReader {
     )
 
     /** يُستدعى من خيط IO. أي حقل لا يجيبه العتاد يبقى null — لا قيمة مختلقة. */
+    fun read(onPartial: ((PanelClocks) -> Unit)? = null): PanelClocks =
+        GameSpaceHost.bridge().readPanelClocks(onPartial)
+
     @Synchronized
-    fun read(onPartial: ((PanelClocks) -> Unit)? = null): PanelClocks {
+    internal fun readDirect(onPartial: ((PanelClocks) -> Unit)? = null): PanelClocks {
         val now = android.os.SystemClock.elapsedRealtime()
         val paths = cpuPolicies(now)
         resolveCpuBounds(paths, now)
@@ -230,7 +233,9 @@ object PanelClockReader {
      * يُسخَّن اكتشاف الرسّام قبل أول نبضة (تُناديه الخدمة عند إنشائها)، فلا تبدأ اللوحة بانتظاره.
      * آمن من أي خيط: لا يقفل ولا يقرأ شيئًا بنفسه.
      */
-    fun prewarm() {
+    fun prewarm() = GameSpaceHost.bridge().prewarmPanelClocks()
+
+    internal fun prewarmDirect() {
         startGpuProbe(android.os.SystemClock.elapsedRealtime())
     }
 
