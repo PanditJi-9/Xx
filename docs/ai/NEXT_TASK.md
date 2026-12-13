@@ -6383,3 +6383,70 @@ ls /vendor/lib64/ | grep -i 'libc++_shared\|libbinder_ndk'   # شرطان لتح
 **CONCERNS / NEXT:** (١) الاهتزاز لا يُقاس إلا على جهاز (`adb 192.168.1.10:39527` منقطع). (٢) المرفوضات تُعاد فقط بمواصفة هوية مقيسة أو عند وصل تيليمتري حقيقي. (٣) إن أراد المالك عملًا بصريًّا على **MaxManager نفسه** فالمسار `manager/app` ونظام تصميمه (`ui/design/`, MaxTokens/MaxMotion) — لا `app/`. (٤) الملف محفوظ في `build/patch_maxmanager_ui_ux.sh` (غير متتبَّع) ولا يُعاد تشغيله بلا سبب جديد مكتوب.
 
 
+
+
+## GPU-PIN-CEILING-01 — التثبيت على أعلى درجة يسمحها السقف الحيّ — 2026-12-13
+
+**المنجز:** طلب تثبيت فوق سقف العقدة الحيّ يُحوَّل إلى أعلى درجة معلنة ≤ السقف قبل `validate` وقبل
+التوجيه (`GpuPinCeiling` + `GpuHardwareBackend.clampPinToLiveCeiling`)، والشاشة تعرض المحوَّل في
+`stageLock`. سبب `pin-unreadable` صار مسمّى بنصّ en/ar. الاختبارات `GpuPinCeilingTest` + `GpuPinClampTest`.
+القياس على الجهاز: `devfreq` لا يحرّك الساعة، وفهرس `fix_target_opp_index=21` يثبّت GED على 754.
+
+**الباقي المفتوح:**
+1. تركيب APK من البناء الجديد وتأكيد أن بطاقة الخطأ صارت نجاحًا عند 754 (يحتاج جهازًا ولقطة).
+2. سقف PPM الديناميكي قد يقيّد الدرجة المطلوبة لحظيًا (قيس: فهرس 20 ⇒ GED 702)؛ النتيجة الحالية
+   `pin-clock-mismatch` مسمّاة لا عامة، ويمكن لاحقًا عرض الدرجة التي سمح بها PPM في المعاينة.
+3. مقبض التثبيت في الشاشة ما زال يعرض سلّم القدرة كاملًا (إلى 1300)؛ التحويل يقع عند العرض/التطبيق،
+   ويبقى تحسين بصريّ اختياريّ لتقصير السلّم عند السقف الحيّ.
+
+
+## WIDGET-WORKMANAGER-01 — ودجات Glance ميّتة بلا WorkManager — 2026-12-13
+
+**المنجز:** السبب مقيس من سجل الجهاز: Glance 1.2.0 يرسم عبر جلسة WorkManager، وهذا البناء يحذف
+`androidx.startup.InitializationProvider` عمدًا ولا يهيّئ WorkManager، فكل تحديث ودجة يفشل بـ
+`IllegalStateException: WorkManager is not initialized properly` قبل التركيب. ثُبّت Glance على
+**1.1.1** (آخر إصدار بلا WorkManager؛ صفر مراجع `androidx.work` في الـAAR، وكل الواجهات المستعملة
+موجودة) في `manager/gradle/libs.versions.toml` مع تعليق يمنع الرفع الأعمى.
+
+**الباقي المفتوح:**
+1. تركيب حزمة البناء الجديد على الجهاز وإعادة بثّ `APPWIDGET_UPDATE` للودجة 6 وتأكيد ظهور
+   `views=` في `dumpsys appwidget` (يحتاج جهازًا؛ الاختبار الآلي لا يراه).
+2. بقية الودجات (٢٤) لم تُختبر بصريًا بعد التثبيت؛ الأولى بالفحص: Controls وPulse وStorage لأنها
+   الوحيدة التي تملك شاشة إعداد (`WidgetConfigActivity`).
+3. **إن عاد الاعتماد إلى 1.2.0 مستقبلًا فلا بد من إحدى خطتين:** تهيئة WorkManager صراحةً عبر
+   `Configuration.Provider` (واختبار عدم تكرار عطب WorkDatabase الذي حذف InitializationProvider)،
+   أو البقاء على 1.1.1 حتى يغيّر Glance جلسته. التعليق في الكتالوج يذكر هذا.
+
+
+## AUDIO-SINGLE-OWNER-01 — الأنماط كانت تُرفض قبل الخدمة، والحركة صارت دائمة (2026-12-13)
+
+**الحالة:** DONE_WITH_CONCERNS — الحكم البنيوي والبوابات خضراء، والبناء من Actions، والاستماع يحتاج جهازًا.
+
+**العطب المُقاس:** شرائح النمط تُرفض `preempted-by-GLOBAL_PROFILE` ثم `control-not-owned-by-us`،
+لأن `changeSound` كان لا ينادي `AudioEffectService.setPreset` إلا بعد نجاح معاملة تحقّقٍ تكتب عبر
+جلسات يملكها الـViewModel (مالك ثانٍ للجلسة ٠). وانضمّ عطب `Journal.winner` الذي يرتّب `requestId`
+**نصًّا**، فـ`audio-studio:9` يحجز الحقل أبديًّا أمام `:10`…`:89`.
+
+**ما نُفّذ:** الخدمة كاتب وحيد للأنماط (`setPreset`/`clearPreset`، و`applyPresetValues` يحفظ عدد
+نطاقات المحرّك)؛ الـViewModel يكتب عبر الخدمة بلا شرط ثم يعكس القيم المقروءة في الحالة؛
+`Journal` يرتّب بـ`updatedAtMs` قبل `requestId`؛ `AudioMotionDeck` و`VortexLivePulse` يتحرّكان دائمًا
+بسعة خاملة منخفضة (حلقة رفيعة بدل الهالة، حفاظًا على قياس ٦٤٫٤٪ نواة)؛ شريحة «Off» لا تُضاء فوق
+منحنى مخصّص.
+
+**الملفات:** `manager/app/src/main/java/nd/max/service/AudioEffectService.kt` ·
+`manager/app/src/main/java/nd/max/ui/viewmodel/AudioStudioViewModel.kt` ·
+`manager/app/src/main/java/nd/max/core/hardware/SharedHardwareOwnershipStore.kt` ·
+`manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioMotionDeck.kt` ·
+`manager/app/src/main/java/nd/max/ui/component/CyberAudioVortex.kt` ·
+`manager/app/src/main/java/nd/max/ui/component/CyberCurveEqualizer.kt` ·
+`manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioStudioScreen.kt`
+
+**الالتزامات:** `eb028005` ثم `5e2c6e56`. **البوابات:** السبع الخفيفة خضراء. **CI:** `49065132102` = **success** (٠٤:٠٩←٠٤:٢٨ UTC).
+
+**المتبقّي (بالأولوية):**
+1. استماعٌ على جهاز المالك بعد تثبيت APK من Actions — الشرائح الخمس كلها، وسماعة BT تحديدًا.
+2. نقل `AutoEq` إلى مالك الخدمة نفسه (`updateAllEqualizerBands`) بدل جلسات الـViewModel.
+3. `AudioModuleDeck`: تعريف دلالة تشغيل/إطفاء لكل وحدة في الخدمة (قيمة محفوظة + راية) بدل
+   الاعتماد على `effects.setEnabled` بجلسة ثانية.
+4. عرض `applyReport()` (آخر حكم قراءة من المنصّة) في الواجهة بدل الاكتفاء بالسجل.
+5. إعادة التحقق على الجهاز من الودجة ٦ (`views=` بعد `APPWIDGET_UPDATE`) — من جولة الودجات.

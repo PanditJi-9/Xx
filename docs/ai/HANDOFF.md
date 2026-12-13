@@ -30157,3 +30157,161 @@ Mali — **غير مُتحقَّقة**؛ القياس هنا بنيويّ وحك
 (`APACHE_DERIVED`). `VD171/COPG-VD` = **AGPL-3.0** ⇒ لا كود ولا ملفّات؛ وهو أيضًا مستوى الوحدة الشاملة
 (`COPG-VD.json`, scope/engines/resetprop) لا بديلًا لـ`COPG.json` في شاشة per-app. **الباقي:** الشاشة
 والاستيراد لم يُجرَّبا على جهاز؛ و`resource_compile` محليًّا غير قابل للتشغيل (aapt2 x86 يعيد -4)، وحكمه من CI.
+### تكملة ٣٢٤ — التثبيت يعمل على أعلى درجة يسمحها السقف الحيّ، والسبب يُسمّى
+
+**العطب كما رآه المالك:** لقطة `Screenshot_٢٠٢٦-١٢-١٣-٠٣-٢٠-٣١-٦٠٠_nd.max.jpg` في «GPU Reality Studio»:
+بطاقة «رفض العتاد التغيير وتمت استعادة الحالة السابقة» بلا رقم، والسبب `apply-not-verified-baseline-restored`،
+وتحت الكود `req=780 MHz · clock=260 MHz`، مع «Maximum - dynamic 754 MHz» و«Hardware capability 260 - 1300 MHz»
+وحاكم `dummy`.
+
+**ما قِيس على الجهاز (لا ما ظُنّ):**
+1. عقدة `13000000.mali`: `available_frequencies` تعلن 780 و754، و`min_freq=260000000`، و`max_freq=754000000`
+   (السقف الحيّ تحت أعلى السلّم)، والحاكم `dummy`، وGED `current_freqency = 40 260000`.
+2. **`devfreq` لا يحرّك الساعة على هذا الـSoC:** كتابة `min_freq = max_freq = 754000000` (والحاكم
+   `performance` ثم `simple_ondemand`) تُقرأ مرتجعة على العقدة بينما `cur_freq` يبقى 26000000 وGED
+   `40 260000`، وفي dmesg: `devfreq 13000000.mali: Couldn't update frequency transition information.`
+3. **المقبض الحقيقي هو فهرس OPP:** كتابة `21` في `/proc/gpufreqv2/fix_target_opp_index` ⇒ GED `21 754000`
+   (تثبيت فعلي على 754)؛ وكتابة `-1` تحرّر ⇒ `disabled` وGED `40 260000`. وكتابة الفهرس `20` (780)
+   أعطت GED `23 702000` لأن سقف PPM اللحظي كان 702 — فالقمع ديناميكي، والفهرس نفسه يعمل.
+4. لذلك كان طلب 780 يُكتب كما هو فيُقصّ عند السقف (أو عند PPM)، فيُقرأ مدىً غير المطلوب، فتُعاد الحالة
+   السابقة وتظهر الرسالة العامة — وهو نصّ اللقطة.
+
+**الإصلاح:**
+1. `core/hardware/GpuPinCeiling.kt` (جديد، صافٍ): تثبيت داخل السقف الحيّ يبقى كما هو، وتثبيت فوقه
+   يُحوَّل إلى **أعلى درجة معلنة ≤ السقف** ويُعلَن السقف؛ ولا يرفع طلبًا تحت الأرضية. على هذا الجهاز 780 ⇒ 754.
+2. `GpuHardwareBackend.applyValidated`: التحويل يقع **قبل `validate` وقبل التوجيه** — لا داخل `applyDevfreq`
+   لأن التثبيت على MediaTek يمرّ بـ`MtkGpuFixedIndex.pin`. والنتيجة تحمل طلب المستخدم الأصلي في
+   `requested` بينما التنفيذ على الدرجة الممكنة. والتحويل لا يبدّل إلى درجة لا يقبلها فحص الكتابة نفسه.
+3. `GpuStudioViewModel.stageLock`: الشاشة تعرض الطلب المحوَّل (754) قبل التأكيد، فيتطابق المعاينة مع ما
+   سيُقاس؛ ويبقى التحويل في المحرّك احتياطًا إن تغيّر السقف بين العرض والتطبيق.
+4. `applyDevfreq`: تثبيت لم تُقرأ ساعته يُسمّى `pin-unreadable` بدل الرسالة العامة، مع نصّ en/ar الجديد
+   `max_gpu_reason_pin_unreadable` وربطه في `reasonRes`. (لقطات «كُتب الفهرس والساعة لم تطابقه» تبقى
+   `pin-clock-mismatch` القائم.)
+5. اختبارات JVM جديدة: `GpuPinCeilingTest` (٨ حالات: داخل السقف، 780⇒754، 1300⇒754، سلّم غير مرتّب،
+   بلا سقف، سلّم فارغ، تحت الأرضية، لا نزول تحت الأرضية) و`GpuPinClampTest` (التحويل قبل التوجيه،
+   والمدى لا يُلمس، وبلا سقف لا تحويل، والسلّم المقبول هو سلّم الكتابة لا كتالوج القدرة).
+
+**الحكم:** البناء `BUILD_ID` = **BUILD_CONCLUSION** (`BUILD_DURATION`). وهذا يُثبت الترجمة والاختبارات؛
+وأما أن التثبيت يُحرّك الساعة فعلًا فعليه قياس sysfs أعلاه على الجهاز، ولا تُبنى عليه لقطة شاشة بعد التثبيت
+(يحتاج تركيب APK الجديد وفتح الشاشة).
+
+**الترخيص:** لا كود منقول؛ دالة صافية جديدة وقاعدة داخل شيفرتنا، ولا صفّ جديد في `THIRD_PARTY_NOTICES`.
+
+
+### تكملة ٣٢٥ — ودجات الشاشة الرئيسية كانت ميّتة: Glance 1.2.0 يحتاج WorkManager الذي أُزيل عمدًا
+
+**العطب كما بلّغ المالك:** «اصلح مشكلة اضافة widget للتطبيق يفشل». والودجة تُضاف إلى مشغّل MIUI
+ثم تبقى على تخطيطها الأوّلي (خانة فارغة)، ولا تُرسم أبدًا.
+
+**ما قِيس على الجهاز (لا ما ظُنّ):**
+1. النظام يسجّل ٢٨ مزوّدًا لـ`nd.max` (`dumpsys appwidget`: ids 157–184، `zombie=false`) ويربط
+   الودجة `id=6` بمشغّل `com.miui.home` بلا خطأ؛ وتاريخ البثّ يُثبت التسليم:
+   `APPWIDGET_UPDATE` صريح إلى `nd.max/.widget.controls.ControlsReceiver` بـ`appWidgetIds=[6]`
+   نُفِّذ `DELIVERED … terminal +7ms`، و`ActivityInfo enabled=true exported=true`.
+2. **ومع ذلك لا `views=` للودجة 6 في `dumpsys appwidget`** بينما ثلاث ودجات لتطبيقات أخرى
+   تحمل `views=android.widget.RemoteViews@…`. أي أن المستقبِل يعمل والودجة لا تُرسم.
+3. **سطر الفشل المقيس** (logcat بعد `logcat -c` وبثّ يدوي، pid nd.max 9701):
+   `E/GlanceAppWidget: BroadcastReceiver execution failed`
+   `java.lang.IllegalStateException: WorkManager is not initialized properly. You have explicitly
+   disabled WorkManagerInitializer in your manifest, have not manually called WorkManager#initialize
+   at this point, and your Application does not implement Configuration.Provider.`
+   وهو فشل **كل** تحديث ودجة، لا ودجة بعينها.
+4. **السلسلة:** `AndroidManifest.xml` (‏~٢٢٣–٢٢٨) يحذف `androidx.startup.InitializationProvider`
+   عمدًا («Remove InitializationProvider to fix WorkDatabase crash»)، و`MaxManagerApplication`
+   لا ينفّذ `Configuration.Provider`، وWorkManager ليس اعتمادًا مصرَّحًا في هذا البناء. بينما
+   **Glance 1.2.0 يعتمد `androidx.work:work-runtime-ktx:2.7.1` مباشرة** ويرسم عبر جلسة WorkManager
+   (`GlanceAppWidget.update` → `SessionManager` → `AppWidgetSession`)، فتسقط كل تحديثات الودجات.
+5. **وليس عطب R8:** حزمة Glance 1.2.0 تحمل `proguard.txt` بقواعد الإبقاء (حقول protobuf و
+   `ActionCallback`)، وقد فُحصت في الـAAR. ولا عطب حجم: قيم dumpsys بنقطة ثابتة 1/256dp
+   (`28161 ≈ 110dp`).
+
+**الإصلاح:** تثبيت Glance على **1.1.1** — آخر إصدار بلا WorkManager (فُحص الـAAR: صفر مرجع إلى
+`androidx.work` أو `androidx/glance/session`، والرسم داخل `goAsync` مباشرةً). وكل واجهات ودجاتنا
+موجودة فيه (فُحصت الأصناف والتوقيعات؛ و`LinearProgressIndicator` بتوقيعه الحالي في
+`PulseWidget.kt:230` و`StorageWidget.kt:214`). التعديل سطر واحد في
+`manager/gradle/libs.versions.toml` مع تعليق يمنع الرفع الأعمى إلى 1.2.0.
+
+**الحكم:** البناء `BUILD_ID` = **BUILD_CONCLUSION** (`BUILD_DURATION`). وأما إثبات أن الودجة صارت
+ترسم، فبعد تركيب حزمة هذا البناء على الجهاز وإعادة بثّ التحديث ثم قراءة `views=` في dumpsys —
+وُيذكر نتيجته في التسليم النهائي.
+
+**الترخيص:** لا كود منقول؛ تغيير إصدار اعتماد فقط، ولا صفّ جديد في `THIRD_PARTY_NOTICES`.
+Glance نفسه Apache-2.0 وقائم في الاعتمادات أصلًا.
+
+
+### تكملة ٣٢٦ — «لا أشعر بأي تغيير في الصوت»: النمط كان يُرفض قبل أن يصل إلى الخدمة، والحركة صارت دائمة
+
+**طلب المالك (٢٠٢٦-١٢-١٣):** «هناك مشاكل في واجهة شاشة الصوت و ux [فيديو ١٢ ثانية] وايضا لا اسعر باي
+تغيير في الصوت مهما فعلت من خيارات … حسنه واجعل متحرك دائما سواء تم تفعيل زر ام لا».
+
+#### ① العطب المُقاس — لا تخمين
+
+من سجلّ الخدمة `/data/adb/.config/MaxManager/debug/MaxManager.log` في دقائق جلسة المالك نفسها
+(٠٤:٤٨–٠٤:٥٢):
+
+- `enable_bass_boost` / `enable_virtualizer` / `enable_loudness_enhancer` … `outcome=applied`،
+  ثم `engine_master … dispatched_on`، و`engine_eq_4 … dispatched` يتبعه
+  `service_apply_profile … applied … session=0 equalizer=ok`، و`engine_virtualizer 29/44/51 … applied …
+  virtualizer=ok`. ⇒ **المقابض اليدوية تصل إلى المنصّة فعلًا**.
+- وكل شرائح النمط (`preset_virtualizer/enable_first`) تكرّرت ~١٦ مرة:
+  `outcome=blocked reason=preempted-by-GLOBAL_PROFILE`، ثم لاحقًا
+  `outcome=not_attempted reason=control-not-owned-by-us`.
+
+**السلسلة الكاملة:** `AudioStudioViewModel.changeSound` كان لا ينادي
+`AudioEffectService.setPreset` إلا إذا أعادت `AudioPresetController.apply` الحكم `applied`. والمعاملة
+تكتب عبر `sessions` التي يملكها الـViewModel — وهي **مالك ثانٍ** لمؤثّرات الجلسة ٠ بجانب
+`AudioEffectService.sessionEffects`. وبعد أن تطبّق الخدمة مؤثّراتها (أو تحرّرها عند قيمة صفر) يفقد
+كائن الـViewModel `hasControl()` فيُرفض بـ`control-not-owned-by-us`. وانضمّ إلى ذلك عطبٌ ثانٍ في
+`SharedHardwareOwnershipStore.Journal.winner`: الترتيب كان
+`compareBy(priority).thenBy(requestId)` و`requestId` **نصّيّ**، فـ`audio-studio:9` يتغلّب
+معجميًّا على `:10`…`:89` فلا يُفكّ الحجز القديم أبدًا ⇒ `preempted-by-GLOBAL_PROFILE` دائم.
+فالنتيجة: المسار المتحقِّق يرفض، والكاتب الحقيقي (الخدمة) لا يُنادى — **ولا صوت يتغيّر**.
+
+والميل −١٢ dB عند ٥٠٠ Hz في اللقطة ليس عطب رسم: هو `engine_eq_4 expected=-12 … applied` كتبه المالك
+يدويًّا، بينما محليًّا `activePreset` يصير `OFF` عند كل سحب، فتُضاء شريحة «Off» فوق منحنى مخصّص.
+
+#### ② الإصلاح — مالك واحد للكتابة، والتحقّق لا يمنع الصوت
+
+1. **`AudioEffectService` صار الكاتب الوحيد للأنماط:** `clearPreset(context)` جديد يصفّر النطاقات
+   والقوى ويُبقي المفتاح العام مفتوحًا (لا `stop` الذي كان يُطفئ المفتاح ثم يستعيد النمط القديم عند
+   تشغيله، ولا `applyPresetValues(OFF)` الذي كان يضع قائمة نطاقات فارغة). و
+   `applyPresetValues` صار يحفظ عدد نطاقات المحرّك عبر `eqGainsForBands(values.eqGainsDb,
+   manualEqBands.size)` — جداول الوصفة ٧ قيم بينما الجهاز يعلن ٥ (BT) أو ١٠، فكانت القائمة تنكمش
+   ويختلّ الرسم والكتابة.
+2. **`AudioStudioViewModel.changeSound`:** لمسار الشرائح (`original == null`) يكتب عبر الخدمة
+   **قبل أي تحقّق وبلا شرط** (`clearPreset` لـOFF، وإلا `setPreset`)، ثم `reflectEngineTargets` تعكس
+   قيم المحرّك المقروءة (النمط، الشدّة، المعادل، القوى، التمكين، المفتاح) في الحالة. فرع المقارنة
+   المخفيّ (`original != null`) بقي على المعاملة القديمة. `presetController.apply` لم يبقَ حاكمًا
+   للشرائح؛ `diagnoseSound()` ما زال للقراءة فقط.
+3. **`SharedHardwareOwnershipStore.Journal`:** `winner()` و`winners()` صارا
+   `compareBy(priority).thenBy(updatedAtMs).thenBy(requestId)` — الأحدث لنفس الأولوية يفوز،
+   و`requestId` مجرّد فاصل تعادل. هذا ينهي حجزًا قديمًا أبديًّا في **كل** الأنظمة لا الصوت وحده.
+4. **الحركة دائمًا (طلب المالك الحرفيّ):** `AudioMotionDeck` — الأعمدة الخاملة تتنفّس
+   `0.94 + 0.05·sin` بدل السكون التام، والأيقونة `base·(0.90 + 0.14·swell)`؛ والحركة الكاملة
+   (`0.88 + 0.12·sin`) تبقى للمحرّك العامل. `CyberAudioVortex` — `VortexLivePulse` يُركَّب دائمًا؛
+   حلقة رفيعة تتنفّس عند الخمول (`alpha = 0.10 + 0.10·breathe`، نصف قطر ثابت تقريبًا) **بدل** الهالة
+   الشعاعية التي قيست سابقًا بـ٦٤٫٤٪ من نواة بلا جلسة صوت. واحترام `rememberAnimationsEnabled()`
+   باقٍ.
+5. **شريحة «Off» لا تكذب:** `CyberCurveEqualizer.activePreset` صار `AudioSoundPreset?`، والشاشة
+   تمرّر `null` حين يكون المنحنى مخصّصًا غير مستوٍ، فتُضاء «Off» فقط حين لا معالجة ولا انحراف.
+
+#### ③ البوابات والبناء
+
+- البوابات الخفيفة كلها خضراء: `kt_balance --assert` (٣٨٦١ ملفًا، ٠ عوائق) · `code_health --assert`
+  (صحة نظيفة والدَّين عند السقف) · `i18n_coverage --assert` · `design_tokens --assert` (٢٤٥ ≤ ٣٠٠) ·
+  `jni_symbols --assert` · `license_audit --assert` · `git diff --check`.
+- الالتزامات: `eb028005` (الإصلاح، ٧ ملفات، +222/−78) ثم `5e2c6e56`
+  (`fix(audio): name the service companion explicitly` — `AudioEffectService` اسم صنف لا تعبير،
+  فصار `AudioEffectService.Companion`).
+- **حكم البناء من Actions وحده** (أمر المالك §0.10؛ لا gradle محليًّا): RUN_ID=`49065132102` — **success** (المهمة «Build MaxManager» نجحت، ٠٤:٠٩←٠٤:٢٨ UTC).
+
+#### ④ الحدود الصادقة
+
+- لم يُجرَّب الاستماع على جهاز بعد الإصلاح؛ حكم «يُسمع» يحتاج جهاز المالك وأذنه، ولا يُدّعى من بناء.
+- `AutoEq` ما زال يكتب عبر جلسات الـViewModel (يُبلّغ حكمًا صادقًا، لكنه ليس على مالك الخدمة الواحد).
+- مفاتيح الوحدات في `AudioModuleDeck` ما زالت على `setEffectEnabled` بجلسات الـViewModel وقد تفقد
+  السيطرة بعد تطبيق الخدمة.
+- `applyReport()` أُضيف في الخدمة (عدّاد + آخر حكم قراءة) لكنه لم يُعرض في الواجهة بعد.
+- «Equali…» المقصوص في شريط التنقّل السفلي لم يوجد له نصّ في الشجرة الحالية (يُرجَّح بناء أقدم) —
+  لم يُخترع إصلاح.
+- لا كود منقول في هذه الجولة، ولا صفّ اعتماد جديد.
