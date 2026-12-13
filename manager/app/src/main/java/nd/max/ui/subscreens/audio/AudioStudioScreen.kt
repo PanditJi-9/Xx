@@ -403,6 +403,12 @@ private fun AudioEngineTab(
     // المستهدف؛ وتسكن الحركة حين يسكن المحرّك. ونسبتها ورخصتها في ترويسة ملفّها.
     AudioMotionDeck(state = state)
 
+    // وحدات المؤثّرات: مفتاحٌ لكل ما يعلنه الجهاز، والكتابة عبر الـViewModel وحده.
+    AudioModuleDeck(
+        state = state,
+        onEnabled = { kind, enabled -> viewModel.setEffectEnabled(context, kind, enabled) },
+    )
+
     // لوحة القيادة الصوتية السيبرانية (HUD Vortex Reactor) — زرّ التشغيل الرئيسيّ
     CyberAudioVortex(
         enabled = masterEnabled,
