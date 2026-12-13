@@ -399,6 +399,10 @@ private fun AudioEngineTab(
     }
     LaunchedEffect(state.soundPreset) { activePreset = state.soundPreset }
 
+    // لوحة الحركة: شريط من قراءتنا الحقيقية — الطيف إن كان الالتقاط جاريًا، وإلا منحنى المعادل
+    // المستهدف؛ وتسكن الحركة حين يسكن المحرّك. ونسبتها ورخصتها في ترويسة ملفّها.
+    AudioMotionDeck(state = state)
+
     // لوحة القيادة الصوتية السيبرانية (HUD Vortex Reactor) — زرّ التشغيل الرئيسيّ
     CyberAudioVortex(
         enabled = masterEnabled,

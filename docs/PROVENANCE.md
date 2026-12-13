@@ -10,12 +10,12 @@
 
 | المقياس | العدد |
 | --- | --- |
-| ملفات متعقّبة | 6109 |
+| ملفات متعقّبة | 6110 |
 | ملفات مشتقّة من GPL | **0** |
 | منها داخل مسار الإصدار | **0** |
 | ملفات مجهولة الترخيص | 0 |
 | ملفات مملوكة (MaxManager) | 5499 |
-| ملفات برخصة طرف ثالث حُرّة | 610 |
+| ملفات برخصة طرف ثالث حُرّة | 611 |
 | تبعيات Gradle | 41 |
 | صناديق Cargo | 121 |
 | ثغرات ABI | 0 |
@@ -1265,6 +1265,7 @@
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioCapabilitySection.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioEngineSections.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioLevelsSection.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioMotionDeck.kt` | DolbyUI (Lunaris AOSP) | Apache-2.0 | APACHE_DERIVED | REWRITE_FOR_IDENTITY |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioPresetResources.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioSoundPresetsSection.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/ui/subscreens/audio/AudioStudioHero.kt` | DolbyUI (Lunaris AOSP) | Apache-2.0 | APACHE_DERIVED | REWRITE_FOR_IDENTITY |
