@@ -2,7 +2,7 @@
 
 [[العربية](#لقطات-الشاشة--عقد-الأسماء) ↓]
 
-This folder holds the 72 frames the gallery draws, and the two files that decide what actually appears:
+This folder holds the 76 frames the gallery draws, and the two files that decide what actually appears:
 `gallery.json` — the machine-readable contract (grid, captions, routes, dimensions, groups) — and
 [`tools/screenshot_gallery.py`](../../tools/screenshot_gallery.py), the generator that reads it.
 
@@ -53,7 +53,7 @@ maintainer works from.
 ملفّان يحكمان ما يظهر فعلًا: `gallery.json` وهو العقد المقروء آليًّا (الأعمدة والتسميات والمسارات
 والأبعاد والسقف والمجموعات)، و`tools/screenshot_gallery.py` وهو المولِّد الذي يقرأه.
 
-> **الحالة الآن:** ٦٧ لقطة حقيقية من جهاز المالك من أصل ٧٢ خانة، مسقَطة بأسمائها، فيرسم المولِّد شبكة كاملة بين
+> **الحالة الآن:** ٧٦ لقطة حقيقية من جهاز المالك من أصل ٧٦ خانة، مسقَطة بأسمائها، فيرسم المولِّد شبكة كاملة بين
 > علامتَي `screenshots:start` و`screenshots:end` في [`README.md`](../../README.md#screenshots)
 > و[`README.ar.md`](../../README.ar.md#اللقطات):
 >
@@ -119,7 +119,7 @@ maestro test -e NEXT=Next .maestro/onboarding-screenshots.yaml
 | السمة | الداكنة افتراضيًّا · ولقطتان للوضع الفاتح باسم ينتهي بـ`-light` | التطبيق يعمل بالثيمَين، ولقطة واحدة لا تُثبتهما |
 | اللغة | لقطتان أو ثلاث بالعربية (RTL) | RTL عقد في المستودع (`tools/rtl_guard.py`) ويستحقّ أن يُرى |
 
-## اللقطات الثنتان والسبعون
+## اللقطات الست والسبعون
 
 | # | الملفّ | الشاشة | مسارها في التنقّل |
 | --- | --- | --- | --- |
@@ -166,7 +166,7 @@ maestro test -e NEXT=Next .maestro/onboarding-screenshots.yaml
 | 41 | `41-activity-launcher.png` | مشغّل الأنشطة المخفيّة | `activitylauncher` |
 | 42 | `42-set-edit.png` | محرّر خصائص النظام | `setedit` |
 | 43 | `43-network-detail.png` | تفاصيل الشبكة والمرور | `network_detail` |
-| 44 | `44-network-scheduler.png` | مجدول الشبكة ومزاحم TCP | `networkscheduler` |
+| 44 | `44-network-scheduler.png` | مجدول الشبكة — Scheduler وUClamp | `networkscheduler` |
 | 45 | `45-storage-detail.png` | تفاصيل التخزين | `storage_detail` |
 | 46 | `46-fps-overlay.png` | طبقة FPS — الإعداد | `fpsoverlay` |
 | 47 | `47-fps-overlay-metrics.png` | طبقة FPS — المقاييس | `fpsoverlay` |
@@ -191,10 +191,14 @@ maestro test -e NEXT=Next .maestro/onboarding-screenshots.yaml
 | 66 | `66-access-privileges.png` | الصلاحيات — Root وShizuku | `privilege` |
 | 67 | `67-file-manager.png` | مدير الملفات | `filemanager` |
 | 68 | `68-task-monitor.png` | مراقب المهام | `processmanager` |
-| 69 | `69-audio-studio.png` | استوديو الصوت | `audio_studio` |
+| 69 | `69-audio-studio.png` | استوديو الصوت — Modules والمشغّل | `audio_studio` |
 | 70 | `70-game-lobby.png` · `70-game-lobby.webp` | لوبي الألعاب — أفقية (ولقطة متحركة ٢٠ ثانية) | `gamelobby` |
 | 71 | `71-game-launch.png` | بدء تشغيل اللعبة — أفقية | `gamelobby` |
 | 72 | `72-game-panel.png` | اللوحة الجانبية أثناء اللعب — أفقية | `gamelobby` |
+| 73 | `73-network-private-dns.png` | مجدول الشبكة — Private DNS | `networkscheduler` |
+| 74 | `74-network-wifi-mtu.png` | مجدول الشبكة — سياسة Wi-Fi وMTU | `networkscheduler` |
+| 75 | `75-storage-care.png` | العناية بالتخزين — لوحة التنظيف | `storage_care` |
+| 76 | `76-storage-care-review.png` | العناية بالتخزين — فئات المراجعة | `storage_care` |
 
 **الأسماء أعلاه هي العقد.** ومسار كل شاشة مذكور في العمود الأخير لأن مصدره واحد في المستودع:
 `ui/navigation/MaxDestinations.kt` — فبإمكان أي مراجع أن يتحقّق أنّ الشاشة المطلوبة موجودة فعلًا.

@@ -268,7 +268,7 @@ when something breaks you find out later. MaxManager is built the other way roun
 </details>
 
 <details>
-<summary><b>Network, storage and HUD</b> · 8 frames</summary>
+<summary><b>Network, storage and HUD</b> · 12 frames</summary>
 
 <table>
   <tr>
@@ -282,6 +282,12 @@ when something breaks you find out later. MaxManager is built the other way roun
     <td align="center" width="25%"><a href="docs/screenshots/48-fps-overlay-source.png"><img src="docs/screenshots/48-fps-overlay-source.png" width="140" alt="MaxManager — HUD source"></a><br><sub><b>HUD source</b></sub></td>
     <td align="center" width="25%"><a href="docs/screenshots/63-compiler-mode.png"><img src="docs/screenshots/63-compiler-mode.png" width="140" alt="MaxManager — Compiler mode"></a><br><sub><b>Compiler mode</b></sub></td>
     <td align="center" width="25%"><a href="docs/screenshots/64-compiler-apps.png"><img src="docs/screenshots/64-compiler-apps.png" width="140" alt="MaxManager — Compile per app"></a><br><sub><b>Compile per app</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="docs/screenshots/73-network-private-dns.png"><img src="docs/screenshots/73-network-private-dns.png" width="140" alt="MaxManager — Private DNS"></a><br><sub><b>Private DNS</b></sub></td>
+    <td align="center" width="25%"><a href="docs/screenshots/74-network-wifi-mtu.png"><img src="docs/screenshots/74-network-wifi-mtu.png" width="140" alt="MaxManager — Wi-Fi & MTU"></a><br><sub><b>Wi-Fi & MTU</b></sub></td>
+    <td align="center" width="25%"><a href="docs/screenshots/75-storage-care.png"><img src="docs/screenshots/75-storage-care.png" width="140" alt="MaxManager — Storage Care"></a><br><sub><b>Storage Care</b></sub></td>
+    <td align="center" width="25%"><a href="docs/screenshots/76-storage-care-review.png"><img src="docs/screenshots/76-storage-care-review.png" width="140" alt="MaxManager — Storage review"></a><br><sub><b>Storage review</b></sub></td>
   </tr>
 </table>
 
@@ -307,7 +313,7 @@ when something breaks you find out later. MaxManager is built the other way roun
 
 </details>
 
-> **72 of 72 frames captured** · 0 optional extras. A frame not captured yet is absent from the grid above rather than broken; the <a href="docs/screenshots/README.md">capture contract</a> lists all of them.
+> **76 of 76 frames captured** · 0 optional extras. A frame not captured yet is absent from the grid above rather than broken; the <a href="docs/screenshots/README.md">capture contract</a> lists all of them.
 <!-- screenshots:end -->
 
 Every frame here is a **real capture from a device**, taken to the contract in

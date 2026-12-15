@@ -152,7 +152,11 @@
         { "stem": "47-fps-overlay-metrics", "route": "fpsoverlay", "en": "HUD metrics", "ar": "مقاييس HUD" },
         { "stem": "48-fps-overlay-source", "route": "fpsoverlay", "en": "HUD source", "ar": "مصدر HUD" },
         { "stem": "63-compiler-mode", "route": "dex2oat", "en": "Compiler mode", "ar": "وضع التجميع" },
-        { "stem": "64-compiler-apps", "route": "dex2oat", "en": "Compile per app", "ar": "تجميع التطبيقات" }
+        { "stem": "64-compiler-apps", "route": "dex2oat", "en": "Compile per app", "ar": "تجميع التطبيقات" },
+        { "stem": "73-network-private-dns", "route": "networkscheduler", "en": "Private DNS", "ar": "DNS خاص" },
+        { "stem": "74-network-wifi-mtu", "route": "networkscheduler", "en": "Wi-Fi & MTU", "ar": "Wi-Fi و MTU" },
+        { "stem": "75-storage-care", "route": "storage_care", "en": "Storage Care", "ar": "العناية بالتخزين" },
+        { "stem": "76-storage-care-review", "route": "storage_care", "en": "Storage review", "ar": "مراجعة التخزين" }
       ]
     },
     {

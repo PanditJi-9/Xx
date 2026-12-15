@@ -268,7 +268,7 @@ MaxManager مبنيّ بالاتجاه المعاكس — على أربع قوا
 </details>
 
 <details>
-<summary><b>الشبكة والتخزين و HUD</b> · ٨ إطارات</summary>
+<summary><b>الشبكة والتخزين و HUD</b> · ١٢ إطارًا</summary>
 
 <table>
   <tr>
@@ -282,6 +282,12 @@ MaxManager مبنيّ بالاتجاه المعاكس — على أربع قوا
     <td align="center" width="25%"><a href="docs/screenshots/48-fps-overlay-source.png"><img src="docs/screenshots/48-fps-overlay-source.png" width="140" alt="MaxManager — مصدر HUD"></a><br><sub><b>مصدر HUD</b></sub></td>
     <td align="center" width="25%"><a href="docs/screenshots/63-compiler-mode.png"><img src="docs/screenshots/63-compiler-mode.png" width="140" alt="MaxManager — وضع التجميع"></a><br><sub><b>وضع التجميع</b></sub></td>
     <td align="center" width="25%"><a href="docs/screenshots/64-compiler-apps.png"><img src="docs/screenshots/64-compiler-apps.png" width="140" alt="MaxManager — تجميع التطبيقات"></a><br><sub><b>تجميع التطبيقات</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="docs/screenshots/73-network-private-dns.png"><img src="docs/screenshots/73-network-private-dns.png" width="140" alt="MaxManager — DNS خاص"></a><br><sub><b>DNS خاص</b></sub></td>
+    <td align="center" width="25%"><a href="docs/screenshots/74-network-wifi-mtu.png"><img src="docs/screenshots/74-network-wifi-mtu.png" width="140" alt="MaxManager — Wi-Fi و MTU"></a><br><sub><b>Wi-Fi و MTU</b></sub></td>
+    <td align="center" width="25%"><a href="docs/screenshots/75-storage-care.png"><img src="docs/screenshots/75-storage-care.png" width="140" alt="MaxManager — العناية بالتخزين"></a><br><sub><b>العناية بالتخزين</b></sub></td>
+    <td align="center" width="25%"><a href="docs/screenshots/76-storage-care-review.png"><img src="docs/screenshots/76-storage-care-review.png" width="140" alt="MaxManager — مراجعة التخزين"></a><br><sub><b>مراجعة التخزين</b></sub></td>
   </tr>
 </table>
 
@@ -307,7 +313,7 @@ MaxManager مبنيّ بالاتجاه المعاكس — على أربع قوا
 
 </details>
 
-> **الملتقط ٧٢ من ٧٢ إطارًا** · والخيارات الإضافيّة ٠. والإطار غير الملتقط يغيب من الشبكة أعلاه ولا يظهر مكسورًا؛ و<a href="docs/screenshots/README.md">عقد الالتقاط</a> يذكرها كلّها.
+> **الملتقط ٧٦ من ٧٦ إطارًا** · والخيارات الإضافيّة ٠. والإطار غير الملتقط يغيب من الشبكة أعلاه ولا يظهر مكسورًا؛ و<a href="docs/screenshots/README.md">عقد الالتقاط</a> يذكرها كلّها.
 <!-- screenshots:end -->
 
 وكل إطار هنا **لقطة حقيقية من جهاز**، مأخوذة بحسب العقد في
