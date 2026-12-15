@@ -65,8 +65,11 @@ class ProfileStripWiringTest {
     @Test
     fun `the write goes through the one applier and refuses when the AI owns the profile`() {
         val controls = text("core/gamespace/PanelControls.kt")
+        // المسار العام يمرّ بالجسر (ليعمل المستقلّ والمرتبط)، والمسارات الداخلية تنتهي عند
+        // المُطبِّق الواحد بعد رفض ملكية الذكاء — وهذا هو المقصود لا نصّ قديم يصف ما قبل الجسر.
+        assertTrue(controls.contains("GameSpaceHost.bridge().applyPerformanceProfile(id, autoKnown)"))
         assertTrue(controls.contains("return ProfileApplier.apply(id)"))
-        assertTrue(controls.contains("if (autoKnown ?: read().auto) return false"))
+        assertTrue(controls.contains("if (autoKnown ?: readDirect().auto) return false"))
         val service = text("service/GamePanelService.kt")
         assertTrue(
             "the panel writes through PanelControls, not a second path",

@@ -138,7 +138,10 @@ class HardwareControlArbiterTest {
     }
 
     @Test
-    fun equalPriorityWinnerIsDeterministicAcrossSubmissionOrder() {
+    fun equalPriorityNewestSubmissionWinsRegardlessOfTokenText() {
+        // العقد المقيس في `SharedHardwareOwnershipStore` (تعليق `winnerOrder`): عند تساوي
+        // الأولوية يفوز **الأحدث**، لا الأكبر معجميًّا — وإلا بقيت نيّة قديمة تحجب الجديدة
+        // (`audio-studio:9` فوق `audio-studio:10`). فالساعة هي الفاصل، والرمز النصّي لا يُقدَّم عليها.
         fun winner(tokens: List<String>): String {
             SharedHardwareOwnershipStore.configure(
                 Files.createTempDirectory("arbiter-order-test").toFile(),
@@ -156,13 +159,17 @@ class HardwareControlArbiterTest {
                     apply = { live = it; true },
                     read = { live },
                 )
+                // ميلي‑ثانية واحدة تكفي ليفصل الزمن بين النيّتين، فلا يعتمد الحكم على دقّة الساعة.
+                Thread.sleep(4)
             }
             return SharedHardwareOwnershipStore.winnerSnapshot()
                 .single { it.key == "cpu.equal" }
                 .token
         }
 
-        assertEquals(winner(listOf("alpha", "omega")), winner(listOf("omega", "alpha")))
+        // آخر طلب هو الفائز في الترتيبين، لا الرمز الأكبر ولا الأصغر.
+        assertEquals("omega", winner(listOf("alpha", "omega")))
+        assertEquals("alpha", winner(listOf("omega", "alpha")))
     }
 
     @Test
