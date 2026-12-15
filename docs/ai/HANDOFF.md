@@ -30315,3 +30315,114 @@ Glance نفسه Apache-2.0 وقائم في الاعتمادات أصلًا.
 - «Equali…» المقصوص في شريط التنقّل السفلي لم يوجد له نصّ في الشجرة الحالية (يُرجَّح بناء أقدم) —
   لم يُخترع إصلاح.
 - لا كود منقول في هذه الجولة، ولا صفّ اعتماد جديد.
+
+
+### تكملة ٣٢٧ — لقطات المالك الست أُضيفت إلى معرض التطبيق، والمكرّر استُبدل (2026-12-15)
+
+**طلب المالك:** «… اضف لقطات الشاشة هذه الي لقطات شاسة التطبيق وحذفوما هو مكرر في لقطات الشاشة» — ست لقطات PNG في
+`/storage/emulated/0/DCIM/Screenshots/` بأبعاد ١١٦٢×٢٤٨٠ وبتواريخ ٢٠٢٦-١٢-١٥ ١٦:٠٠–١٦:٠١.
+
+#### ① ما قِيس في المصادر
+
+- الست ملفات سليمة PNG بعرض ١١٦٢×٢٤٨٠، وكلها RGBA بزوايا مستديرة شفّافة (٦٢٥٠٥ بكسل ألفا < ٢٥٥) — حُوّلت
+  إلى RGB ثم لوحة ٢٥٦ لونًا PNG (MEDIANCUT + FloydSteinberg، `optimize=True`) وأُسقطت بيانات EXIF/sRGB،
+  فطابقت لقطات المعرض القائمة (وضع P وزوايا سوداء) وبقيت تحت سقف `409600` بايت. PSNR ٤٥٫٥–٥٢٫٥ dB.
+- المحتوى: (١) استوديو الصوت الحالي — أعمدة المحرّك وقائمة Modules والمشغّل السفلي؛ (٢–٤) شاشة
+  «Traffic & Scheduler» بأقسام Private DNS وWi-Fi policy وMTU وScheduler وUClamp وAdvanced Parameters؛
+  (٥–٦) شاشة «Storage Care» الجديدة (حلقة ٩٩٪، ٤٧٦٫٦١/٤٧٩٫٣٥ GB مستخدم، تبويبات Clean/Analyze/Apps/Tools،
+  ثم الفئات و«Review first»).
+- اللقطات الـ٧٢ القائمة لم يكن فيها تكرار بايتيّ (sha256 فريدة لكلها). المكرّر هنا مكرّر **شاشة**: `44-network-scheduler.png`
+  (route `networkscheduler`) و`69-audio-studio.png` (route `audio_studio`) يمثّلان الشاشتين نفسيهما اللتين
+  وصلت لهما لقطات أحدث، فاستُبدلا بالملفّين الجديدين تحت الاسمين نفسيهما بدل مضاعفة الإطار.
+- `45-storage-detail.png` **لم يُحذف**: شاشته «Storage» للقراءة فقط على route `storage_detail`، بينما الجديدتان
+  «Storage Care» على route `storage_care` — ويذكر `MaxDestinations.kt` الفصل بينهما صراحةً.
+
+#### ② التعديلات
+
+- الملفات في `docs/screenshots/`:
+  * `69-audio-studio.png` ← لقطة استوديو الصوت الجديدة (181,445 بايت، بديل 275,394).
+  * `44-network-scheduler.png` ← لقطة Traffic & Scheduler السفلية (177,910 بايت، بديل 240,240).
+  * `73-network-private-dns.png` ← Private DNS (184,258 بايت).
+  * `74-network-wifi-mtu.png` ← Wi‑Fi policy + MTU (182,255 بايت).
+  * `75-storage-care.png` ← Storage Care dashboard (338,852 بايت).
+  * `76-storage-care-review.png` ← Storage Care scrolled categories (147,525 بايت).
+- `docs/screenshots/gallery.json`: أُضيفت أربع خانات إلى مجموعة `network` بعد `64-compiler-apps`:
+  `73-network-private-dns` (route `networkscheduler`، en «Private DNS» / ar «DNS خاص») ·
+  `74-network-wifi-mtu` (route `networkscheduler`، en «Wi‑Fi & MTU» / ar «Wi‑Fi و MTU») ·
+  `75-storage-care` (route `storage_care`، en «Storage Care» / ar «العناية بالتخزين») ·
+  `76-storage-care-review` (route `storage_care`، en «Storage review» / ar «مراجعة التخزين»).
+  وبيانات `44`/`69` بقيت كما هي لأن الـstem نفسه والـroute نفسه.
+- `docs/screenshots/README.md`: العدد ٧٢←٧٦، الحالة «٧٦ لقطة حقيقية من جهاز المالك من أصل ٧٦ خانة»، العنوان
+  «اللقطات الست والسبعون»، وصف 44 و69 صار مطابقًا للمحتوى الجديد، وأُضيفت صفوف ٧٣–٧٦.
+- `python3 tools/screenshot_gallery.py --write` أعاد توليد كتلة الشبكة في `README.md` و`README.ar.md`
+  (لا تعديل يدويًّا في المولَّد)، ثم `--assert` مرّ: ١٠ مجموعات · ٧٦ إطارًا في العقد · ٧٦ موجودًا ·
+  الكتلة تطابق المولّد. التذييل صار `76 of 76 frames captured` / «الملتقط ٧٦ من ٧٦ إطارًا».
+- لا كود Kotlin ولا موارد `/res` ولا نصوص واجهة تغيّرت، ولم تُحذف ملفات المالك الأصلية في `DCIM`.
+
+#### ③ البوابات والدفع
+
+- الخفيفة كلها خضراء: `screenshot_gallery.py --assert` · `readme_assets.py --assert` ·
+  `store_thumbnails.py --assert` (٨ صور مصغّرة، ٠ عوائق) · `kt_balance.py --assert` (٣٨٦٤ ملفًا، ٠ عوائق) ·
+  `code_health.py --assert` · `git diff --check`.
+- الالتزام `44a18856` «docs(screenshots): add six owner captures and replace duplicate Audio studio and Scheduler frames»
+  دُفع إلى `main`. **ملاحظة أمانة:** الدفع حمل معه أيضًا الالتزام المحلي السابق `75e80e14`
+  («feat(gamespace): add GameSpaceHostBridge…»، ٨ ملفات Kotlin/بيان/اختبارات) الذي كان `main` متقدّمًا به
+  على `origin/main` قبل هذه الجولة ولم يكن من كتاب هذه الجولة؛ تعديلات اللقطات لم تمسّ Kotlin.
+- **حكم بناء MaxManager** `49564155734` على `44a18856`: **PENDING_CI**. وتشغيل التوثيق `49564155601`: **PENDING_DOCS_CI**.
+
+#### ④ الحدود الصادقة
+
+- لم تُفتح اللقطات الست بعين على شاشة؛ التعرّف على المحتوى من معاينة الصور وأبعادها/بصماتها، ولم يُدَّع
+  تطابق بصريّ مع كل شاشة بعد.
+- أداة المعرض تقيس وجود الملف وسلامته وأبعاده وحجمه ومسار الـroute والتسمية؛ **لا** تقيس جمال الصورة ولا
+  أنّ الصورة تُظهر فعلًا كل ما يقوله وصفها.
+- الاستبدال أزال التكرار في المعرض فقط؛ لم تُحذف أي صورة من `DCIM/Screenshots` عند المالك.
+
+---
+
+### تكملة KB — استوديو الصوت: «الأهمّ أوّلًا» بدل فصل وضعين (2026-12-15)
+
+#### ① ما نُفّذ
+
+- **طلب المالك:** «الواجهة معقّدة؛ اجعلها أبسط — لكن فكرة أفضل بدل الفصل التام إلى بسيط/متقدّم،
+  مثل المهمّ أوّلًا والمعقّد والنادر». فلم يُنشأ وضعان ولا شاشة ثانية، بل **ترتيبٌ طبقيّ في تبويب
+  المحرّك** نفسه:
+  1. زرّ التشغيل (`CyberAudioVortex`) — لم يعد يعلوه شيء.
+  2. المعادل بمنحناه (`CyberCurveEqualizer`) — موضع السحب الرئيسيّ.
+  3. المقابض الأربعة (باس · محيط · وضوح · جهارة) في شبكة واحدة.
+  4. **طيّة واحدة «أدوات أخرى»** (`initiallyExpanded = false`) تجمع: وحدات المؤثّرات، AutoEq،
+     مؤثّر المصنّع (خلف مفتاحه)، والتحكّم المتقدّم (خلف مفتاحه).
+  5. لوحة الحركة في الذيل (`AudioMotionDeck`) — لا تزاحم الأساس.
+- **لوحة الحركة** (`AudioMotionDeck.kt`, التزام `6a474be3`): شريط موجي + أيقونة معادل بخمسة أعمدة،
+  مقتبستان ومُعاد كتابتهما من **LunarisDolby (Apache-2.0)** مع credit في README و`docs/PROVENANCE.md`.
+  الشريط يرسم **الطيف الحيّ** إن كان الالتقاط جاريًا، وإلا **منحنى المعادل المستهدف**؛ والحركة
+  تسكن حين يسكن المحرّك — لا شكل مصنوع ولا نبض على محرّك متوقّف (ADR-07).
+- **قائمة الوحدات** (`AudioModuleDeck.kt` → `AudioModuleList`, التزام `42857c16`): **كُتبت من الصفر**.
+  فكرة «قائمة وحدات بمفتاح لكل واحدة» شائعة في تطبيقات DSP ومنها ViPER (GPL — **صفر كود منقول**).
+  كل صفّ يقرأ `state.enabled[kind]` من المنصّة، والمفتاح ينادي `viewModel.setEffectEnabled` ← المحكِّم
+  ← قراءة تحقّق. وما لا يعلنه الجهاز يظهر **مُعطَّلًا بسببه** (`max_audio_modules_unreadable`).
+  ولا وحدات بلا محرّك (Convolver/DDC/Spectrum extension): عرضها مفتاحًا لا يفعل شيئًا أسوأ من غيابها.
+- **نصوص جديدة** في `values/` و`values-ar/` فقط: `max_audio_modules_title` («أدوات أخرى»/«More tools»)
+  و`max_audio_modules_note` و`max_audio_modules_unreadable`.
+- **إعادة الترتيب** (`40d8702c`): نقل `AudioMotionDeck`/`AudioModuleDeck`/`AudioAutoEqSection`/المتقدّم
+  إلى البنية أعلاه، وتغيير غلاف القائمة إلى `AudioModuleList` عارية (لا طيّة داخل طيّة).
+
+#### ② الاختبارات وحكم CI
+
+- البناء الكامل `49640114287` على `2f3f2730`: **success** (اختبارات release + APK).
+- سابقاه: `49043637131` success على `6a474be3`، و`49044883382` success على `42857c16`.
+- `40d8702c` **فشل** في اختبارين قديمين لا علاقة لهما بالشاشة — أُصلحا في `2f3f2730` بدون إضعاف حكم:
+  - `ProfileStripWiringTest`: كان يتوقّع نصّ `read().auto` القديم؛ الكود الحالي يمرّ بالجسر
+    `GameSpaceHost.bridge().applyPerformanceProfile(id, autoKnown)` ويقرأ `readDirect().auto`.
+  - `HardwareControlArbiterTest`: كان يطلب فائزًا واحدًا بغضّ النظر عن ترتيب الإرسال عند تساوي
+    الأولوية؛ والعقد الموثَّق في `SharedHardwareOwnershipStore.winnerOrder` هو **الأحدث يفوز**
+    (`updatedAtMs`). صار الاختبار يثبت ذلك في الترتيبين (بفاصل ٤ms).
+- البوابات الخفيفة: `kt_balance=0` · `i18n_coverage=0` · `design_tokens=0` · `license_audit=0`.
+
+#### ③ الحدود الصادقة
+
+- **لم تُعرض الشاشة على جهاز**: الشكل الجديد وترتيب الطيّة واللمس على 320/360dp يحتاج جهاز المالك.
+- قائمة الوحدات تقرأ ما تعلنه المنصّة فقط؛ على جهاز لا يعلن مؤثّرًا سيظهر صفّه معطّلًا لا مخفيًّا.
+- النصوص الجديدة بالإنجليزية والعربية فقط (بقية اللغات تبقى ناقصة المفاتيح بلا فشل بوابة — §0.2).
+- لا كود من ViPER4Android-Miuix (GPL-3.0) ولا من COPG-VD (AGPL-3.0-or-later).
+
