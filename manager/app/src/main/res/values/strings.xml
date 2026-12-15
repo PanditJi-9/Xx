@@ -4720,7 +4720,7 @@
     <string name="max_audio_autoeq_applied">Applied %1$s</string>
     <string name="max_audio_autoeq_failed">Not applied — %1$s: %2$s</string>
 
-    <string name="max_audio_modules_title">Modules</string>
-    <string name="max_audio_modules_note">Each switch attaches or detaches one effect on this audio session. A switch stays off when the device does not report that effect.</string>
+    <string name="max_audio_modules_title">More tools</string>
+    <string name="max_audio_modules_note">Rare controls: device effect modules, headphone correction, and advanced engine settings. The screen works without them.</string>
     <string name="max_audio_modules_unreadable">Not reported by this device</string>
 </resources>

@@ -4666,7 +4666,7 @@
     <string name="max_audio_autoeq_applied">طُبِّق %1$s</string>
     <string name="max_audio_autoeq_failed">لم يُطبَّق — %1$s: %2$s</string>
 
-    <string name="max_audio_modules_title">الوحدات</string>
-    <string name="max_audio_modules_note">كل مفتاح يُرفق مؤثّرًا واحدًا بجلسة الصوت أو يفصله. والمفتاح يبقى مُعطَّلًا حين لا يُعلن الجهاز ذلك المؤثّر.</string>
+    <string name="max_audio_modules_title">أدوات أخرى</string>
+    <string name="max_audio_modules_note">عناصر نادرة: وحدات المؤثّرات التي يعلنها الجهاز، تصحيح السمّاعات، وإعدادات المحرّك المتقدّمة. الشاشة تعمل من دونها.</string>
     <string name="max_audio_modules_unreadable">لا يُعلنه هذا الجهاز</string>
 </resources>

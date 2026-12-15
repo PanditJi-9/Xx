@@ -29,7 +29,6 @@ import nd.max.R
 import nd.max.core.audio.AudioEffectKind
 import nd.max.ui.design.MaxGroup
 import nd.max.ui.design.MaxGroupDivider
-import nd.max.ui.design.MaxSection
 import nd.max.ui.design.MaxSwitchRow
 import nd.max.ui.viewmodel.AudioStudioUiState
 
@@ -52,31 +51,28 @@ private val MODULES = listOf(
     ),
 )
 
+/**
+ * قائمة الوحدات عارية بلا غلاف قسم — تعيش داخل طيّة «أدوات أخرى» في تبويب المحرّك، فلا تتكدّس
+ * عناوين مطويّة داخل بعضها.
+ */
 @Composable
-internal fun AudioModuleDeck(
+internal fun AudioModuleList(
     state: AudioStudioUiState,
     onEnabled: (AudioEffectKind, Boolean) -> Unit,
 ) {
-    MaxSection(
-        title = stringResource(R.string.max_audio_modules_title),
-        description = stringResource(R.string.max_audio_modules_note),
-        collapsible = true,
-        initiallyExpanded = true,
-    ) {
-        MaxGroup {
-            MODULES.forEachIndexed { index, module ->
-                if (index > 0) MaxGroupDivider()
-                val readable = state.enabled.containsKey(module.kind)
-                MaxSwitchRow(
-                    title = stringResource(module.titleRes),
-                    subtitle = if (readable) null else stringResource(R.string.max_audio_modules_unreadable),
-                    icon = module.icon,
-                    checked = state.enabled[module.kind] == true,
-                    enabled = readable && !state.presetBusy,
-                    lockedReason = if (!readable) stringResource(R.string.max_audio_modules_unreadable) else null,
-                    onCheckedChange = { enabled -> onEnabled(module.kind, enabled) },
-                )
-            }
+    MaxGroup {
+        MODULES.forEachIndexed { index, module ->
+            if (index > 0) MaxGroupDivider()
+            val readable = state.enabled.containsKey(module.kind)
+            MaxSwitchRow(
+                title = stringResource(module.titleRes),
+                subtitle = if (readable) null else stringResource(R.string.max_audio_modules_unreadable),
+                icon = module.icon,
+                checked = state.enabled[module.kind] == true,
+                enabled = readable && !state.presetBusy,
+                lockedReason = if (!readable) stringResource(R.string.max_audio_modules_unreadable) else null,
+                onCheckedChange = { enabled -> onEnabled(module.kind, enabled) },
+            )
         }
     }
 }

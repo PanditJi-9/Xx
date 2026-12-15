@@ -10,11 +10,11 @@
 
 | المقياس | العدد |
 | --- | --- |
-| ملفات متعقّبة | 6111 |
+| ملفات متعقّبة | 6124 |
 | ملفات مشتقّة من GPL | **0** |
 | منها داخل مسار الإصدار | **0** |
 | ملفات مجهولة الترخيص | 0 |
-| ملفات مملوكة (MaxManager) | 5500 |
+| ملفات مملوكة (MaxManager) | 5513 |
 | ملفات برخصة طرف ثالث حُرّة | 611 |
 | تبعيات Gradle | 41 |
 | صناديق Cargo | 121 |
@@ -48,7 +48,7 @@
 
 ## ج) ملفات بلا أصل خارجي مُعلَن
 
-العدد: **4702** ملفًا (موارد، أيقونات، خطوط، بيانات، ومصادر بترويسة ملكية داخلية بلا ذكر أصل خارجي). وتفصيلها الكامل في `build/license-report.json`.
+العدد: **4715** ملفًا (موارد، أيقونات، خطوط، بيانات، ومصادر بترويسة ملكية داخلية بلا ذكر أصل خارجي). وتفصيلها الكامل في `build/license-report.json`.
 
 ## د) التبعيات الخارجية
 
@@ -69,7 +69,7 @@
 | `androidx.compose.ui:ui-tooling-preview` | implementation | نعم | Apache-2.0 |
 | `androidx.compose:compose-bom:2025.10.01` | implementation | نعم | Apache-2.0 |
 | `androidx.documentfile:documentfile:1.1.0` | implementation | نعم | Apache-2.0 |
-| `androidx.glance:glance-appwidget:1.2.0` | implementation | نعم | Apache-2.0 |
+| `androidx.glance:glance-appwidget:1.1.1` | implementation | نعم | Apache-2.0 |
 | `androidx.hilt:hilt-navigation-compose:1.2.0` | implementation | نعم | Apache-2.0 |
 | `androidx.lifecycle:lifecycle-runtime-compose:2.9.4` | implementation | نعم | Apache-2.0 |
 | `androidx.lifecycle:lifecycle-service:2.9.4` | implementation | نعم | Apache-2.0 |
@@ -588,6 +588,7 @@
 | `manager/app/src/main/java/nd/max/core/gamespace/GameProfilePersistence.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/gamespace/GameProfileRepository.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/gamespace/GameSessionPanel.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/main/java/nd/max/core/gamespace/GameSpaceHostBridge.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/gamespace/GameSpaceRepository.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/gamespace/GameSpaceShortcut.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/gamespace/GameThermalProfiles.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
@@ -644,6 +645,7 @@
 | `manager/app/src/main/java/nd/max/core/hardware/GpuFrequencyWindow.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/hardware/GpuHardwareBackend.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/hardware/GpuLockAnchor.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/main/java/nd/max/core/hardware/GpuPinCeiling.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/hardware/GpuTweakPersistence.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/hardware/HapticTuning.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/core/hardware/HardwareCapability.kt` | MaxManager contributors | Apache-2.0 | APACHE_HEADER_RETAINED | REVIEW |
@@ -917,6 +919,7 @@
 | `manager/app/src/main/java/nd/max/service/GameExtrasOverlay.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/service/GameMemoOverlay.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/service/GamePanelService.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/main/java/nd/max/service/GameSpaceBridgeService.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/service/GameTurboStrip.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/service/IslandService.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/main/java/nd/max/service/MacroPadOverlay.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
@@ -1606,6 +1609,7 @@
 | `manager/app/src/test/java/nd/max/core/gamespace/GameProfilePersistenceTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/gamespace/GameSessionPanelTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/gamespace/GameSpaceExecutionGuardTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/test/java/nd/max/core/gamespace/GameSpaceHostBridgeTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/gamespace/GameSpaceProbeParityTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/gamespace/GameSpaceShortcutTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/gamespace/GpuLiveReadTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
@@ -1656,6 +1660,8 @@
 | `manager/app/src/test/java/nd/max/core/hardware/GpuFrequencyWindowTest.kt` | MaxManager app | Proprietary (All rights reserved) | REPO_DEFAULT | ADD_COPYRIGHT_HEADER |
 | `manager/app/src/test/java/nd/max/core/hardware/GpuLockAnchorTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/hardware/GpuNodeRoleTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/test/java/nd/max/core/hardware/GpuPinCeilingTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
+| `manager/app/src/test/java/nd/max/core/hardware/GpuPinClampTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/hardware/HardwareControlArbiterTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/hardware/HardwareControlArbiterVerificationTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |
 | `manager/app/src/test/java/nd/max/core/hardware/HardwareDeviceOverlayTest.kt` | MaxManager app | Proprietary (All rights reserved) | NO_HEADER | KEEP |

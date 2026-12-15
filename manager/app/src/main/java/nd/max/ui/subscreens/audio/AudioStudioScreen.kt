@@ -345,8 +345,11 @@ private fun AudioLiveTab(
  * الأربعة. وما خلفها ممّا لا يحتاجه المستخدم العادي (مؤثّر المصنّع، والتحكّم المتقدّم) مُخفًى بمفاتيحه
  * أعلى الملف، ولم يُحذف.
  *
- * **ترتيبٌ مقصود:** المعادل يلي الزرّ مباشرة، لأنه موضع السحب الذي تُعنى به الشاشة كلّها، وكل تمريرٍ
- * يقع فوقه يُوقَف طوال السحب ([onInteractionChange]).
+ * **ترتيبٌ مقصود (تكملة KB — «الأهمّ أوّلًا» بدل فصل وضعين):**
+ * ١) زرّ التشغيل، ٢) المعادل بمنحناه (موضع السحب الذي تُعنى به الشاشة كلّها، وكل تمريرٍ يقع فوقه
+ * يُوقَف طوال السحب — [onInteractionChange])، ٣) المقابض الأربعة، ٤) طيّة واحدة «أدوات أخرى»
+ * تجمع النادر (وحدات المؤثّرات · AutoEq · مؤثّر المصنّع · التحكّم المتقدّم) مع وصفٍ يقول ما فيها،
+ * ٥) لوحة الحركة في الذيل. فلا وضعان منفصلان، ولا عنصر نادر يزاحم الأساس.
  */
 @Composable
 private fun AudioEngineTab(
@@ -399,16 +402,7 @@ private fun AudioEngineTab(
     }
     LaunchedEffect(state.soundPreset) { activePreset = state.soundPreset }
 
-    // لوحة الحركة: شريط من قراءتنا الحقيقية — الطيف إن كان الالتقاط جاريًا، وإلا منحنى المعادل
-    // المستهدف؛ وتسكن الحركة حين يسكن المحرّك. ونسبتها ورخصتها في ترويسة ملفّها.
-    AudioMotionDeck(state = state)
-
-    // وحدات المؤثّرات: مفتاحٌ لكل ما يعلنه الجهاز، والكتابة عبر الـViewModel وحده.
-    AudioModuleDeck(
-        state = state,
-        onEnabled = { kind, enabled -> viewModel.setEffectEnabled(context, kind, enabled) },
-    )
-
+    // **١) التشغيل أوّلًا:** أهمّ عنصر في الشاشة، فلا يعلوه شيء.
     // لوحة القيادة الصوتية السيبرانية (HUD Vortex Reactor) — زرّ التشغيل الرئيسيّ
     CyberAudioVortex(
         enabled = masterEnabled,
@@ -466,15 +460,7 @@ private fun AudioEngineTab(
         onInteractionChange = onInteractionChange,
     )
 
-    // **تصحيح السمّاعات (AutoEq):** ملفّ يُستورد فيُكتب على نطاقات المعادل المقيسة — بمعاملة
-    // واحدة وخط أساس، لا بحلقة كتابات لا تُرجَع.
-    AudioAutoEqSection(
-        snapshot = state.eq,
-        outcome = viewModel.autoEqOutcome,
-        onApply = viewModel::applyAutoEq,
-    )
-
-    // المقابض الأربعة في شبكةٍ واحدة بمسافةٍ واحدة — كانت صفّين بفاصل قسمٍ كامل بينهما
+    // **٢) المقابض السريعة:** أربعة مقابض في شبكةٍ واحدة بمسافةٍ واحدة — كانت صفّين بفاصل قسمٍ كامل بينهما
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(MaxSpace.sm),
@@ -555,35 +541,52 @@ private fun AudioEngineTab(
         }
     }
 
-    // مؤثّر المصنّع العتادي (Dolby Atmos / DAP) — مُخفًى بمفتاح `SHOW_FACTORY_KNOBS`.
-    if (SHOW_FACTORY_KNOBS) {
-        VendorEffectSection(
-            verdict = state.vendor?.verdict,
-            probe = state.vendorProbe,
-            role = audioBackendRoleOf(AudioBackendId.VENDOR_EFFECT, state.backend),
-            open = state.vendorOpen,
-            dapEnabled = state.vendorDapEnabled,
-            effectEnabled = state.vendorEffectEnabled,
-            profile = state.vendorProfile,
-            values = state.vendorValues,
-            knob = state.vendorKnob,
-            onOpen = { viewModel.openVendor() },
-            onClose = { viewModel.closeVendor() },
-            onDapEnabled = { enabled -> viewModel.setVendorDapEnabled(context, enabled) },
-            onEffectEnabled = { enabled -> viewModel.setVendorEffectEnabled(context, enabled) },
-            onProfile = { profile -> viewModel.setVendorProfile(context, profile) },
-            onValue = { param, values -> viewModel.writeVendorDapValues(context, param, values) },
+    // **٣) النادر خلف طيّةٍ واحدة:** لا فصل لوضعين ولا شاشة ثانية — الأساس ظاهر دائمًا، وما لا
+    // يحتاجه المستخدم العادي (وحدات المؤثّرات · تصحيح السمّاعات · مؤثّر المصنّع · التحكّم المتقدّم)
+    // يجتمع هنا مطويًّا بوصفٍ يقول ما فيه. فمن لا يحتاجه لا يراه، ومن يبحث عنه يجده في مكان واحد.
+    MaxSection(
+        title = stringResource(R.string.max_audio_modules_title),
+        description = stringResource(R.string.max_audio_modules_note),
+        collapsible = true,
+        initiallyExpanded = false,
+    ) {
+        // وحدات المؤثّرات: مفتاحٌ لكل ما يعلنه الجهاز، والكتابة عبر الـViewModel وحده.
+        AudioModuleList(
+            state = state,
+            onEnabled = { kind, enabled -> viewModel.setEffectEnabled(context, kind, enabled) },
         )
-    }
 
-    // التحكّم المتقدّم (قيادة المحرّك · الديناميكا · المازج) — مُخفًى بمفتاح `SHOW_ADVANCED_CONTROLS`.
-    if (SHOW_ADVANCED_CONTROLS) {
-        MaxSection(
-            title = stringResource(R.string.audio_presets_advanced),
-            description = stringResource(R.string.audio_presets_advanced_note),
-            collapsible = true,
-            initiallyExpanded = false,
-        ) {
+        // **تصحيح السمّاعات (AutoEq):** ملفّ يُستورد فيُكتب على نطاقات المعادل المقيسة — بمعاملة
+        // واحدة وخط أساس، لا بحلقة كتابات لا تُرجَع.
+        AudioAutoEqSection(
+            snapshot = state.eq,
+            outcome = viewModel.autoEqOutcome,
+            onApply = viewModel::applyAutoEq,
+        )
+
+        // مؤثّر المصنّع العتادي (Dolby Atmos / DAP) — مُخفًى بمفتاح `SHOW_FACTORY_KNOBS`.
+        if (SHOW_FACTORY_KNOBS) {
+            VendorEffectSection(
+                verdict = state.vendor?.verdict,
+                probe = state.vendorProbe,
+                role = audioBackendRoleOf(AudioBackendId.VENDOR_EFFECT, state.backend),
+                open = state.vendorOpen,
+                dapEnabled = state.vendorDapEnabled,
+                effectEnabled = state.vendorEffectEnabled,
+                profile = state.vendorProfile,
+                values = state.vendorValues,
+                knob = state.vendorKnob,
+                onOpen = { viewModel.openVendor() },
+                onClose = { viewModel.closeVendor() },
+                onDapEnabled = { enabled -> viewModel.setVendorDapEnabled(context, enabled) },
+                onEffectEnabled = { enabled -> viewModel.setVendorEffectEnabled(context, enabled) },
+                onProfile = { profile -> viewModel.setVendorProfile(context, profile) },
+                onValue = { param, values -> viewModel.writeVendorDapValues(context, param, values) },
+            )
+        }
+
+        // التحكّم المتقدّم (قيادة المحرّك · الديناميكا · المازج) — مُخفًى بمفتاح `SHOW_ADVANCED_CONTROLS`.
+        if (SHOW_ADVANCED_CONTROLS) {
             AudioEngineLeadGroup(backend = state.backend, ladder = state.ladder)
             AudioDynamicsSection(
                 snapshot = state.dynamics,
@@ -601,6 +604,10 @@ private fun AudioEngineTab(
             )
         }
     }
+
+    // **٤) لوحة الحركة في الذيل:** قراءةٌ حيّة (طيفٌ حيّ أو منحنى المعادل المستهدف) لا تزاحم
+    // التشغيل ولا المعادل؛ وتسكن حين يسكن المحرّك. ونسبتها ورخصتها في ترويسة ملفّها.
+    AudioMotionDeck(state = state)
 }
 
 /**
