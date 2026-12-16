@@ -20,16 +20,21 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.InvertColors
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.NightlightRound
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -68,6 +73,9 @@ private fun formatTimeout(seconds: Int): String = when {
     seconds < 3600 -> "${seconds / 60}m"
     else -> "${seconds / 3600}h"
 }
+
+private fun nearestPresetIndex(presets: List<Int>, value: Int): Int =
+    presets.indices.minByOrNull { kotlin.math.abs(presets[it] - value) } ?: 0
 
 @Composable
 fun DisplayStudioScreen(
@@ -257,6 +265,19 @@ fun DisplayStudioScreen(
                             initiallyExpanded = false,
                         ) {
                             val animIndex = DisplayStudioViewModel.ANIMATION_SCALE_PRESETS.indexOfFirst { it == viewModel.animationScale }.coerceAtLeast(0)
+                            val extraDimIndex = nearestPresetIndex(DisplayStudioViewModel.EXTRA_DIM_LEVEL_PRESETS, viewModel.extraDimLevel)
+                            val stayAwakeLabels = listOf(
+                                stringResource(R.string.display_stay_awake_never),
+                                stringResource(R.string.display_stay_awake_ac),
+                                stringResource(R.string.display_stay_awake_usb),
+                                stringResource(R.string.display_stay_awake_wireless),
+                                stringResource(R.string.display_stay_awake_any),
+                            )
+                            val stayAwakeIndex = DisplayStudioViewModel.STAY_AWAKE_MODES
+                                .indexOf(viewModel.stayAwakeMode).coerceAtLeast(0)
+                            val longPressIndex = DisplayStudioViewModel.LONG_PRESS_PRESETS
+                                .indexOf(viewModel.longPressTimeoutMs)
+                                .let { if (it >= 0) it else DisplayStudioViewModel.LONG_PRESS_PRESETS.indexOf(400).coerceAtLeast(0) }
                             ExpressiveList(
                                 content = listOf(
                                     {
@@ -276,6 +297,70 @@ fun DisplayStudioScreen(
                                             summary = stringResource(R.string.display_color_inversion_desc),
                                             checked = viewModel.colorInversionEnabled,
                                             onCheckedChange = viewModel::setColorInversion
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.Bedtime,
+                                            title = stringResource(R.string.display_extra_dim_title),
+                                            summary = stringResource(R.string.display_extra_dim_desc),
+                                            checked = viewModel.extraDimEnabled,
+                                            onCheckedChange = viewModel::setExtraDim
+                                        )
+                                    },
+                                    {
+                                        ExpressiveDropdownItem(
+                                            icon = Icons.Rounded.Bedtime,
+                                            title = stringResource(R.string.display_extra_dim_level_title),
+                                            items = DisplayStudioViewModel.EXTRA_DIM_LEVEL_PRESETS.map { "$it%" },
+                                            enabled = viewModel.extraDimEnabled,
+                                            selectedIndex = extraDimIndex,
+                                            onItemSelected = { viewModel.setExtraDimLevel(DisplayStudioViewModel.EXTRA_DIM_LEVEL_PRESETS[it]) }
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.Contrast,
+                                            title = stringResource(R.string.display_grayscale_title),
+                                            summary = stringResource(R.string.display_grayscale_desc),
+                                            checked = viewModel.grayscaleEnabled,
+                                            onCheckedChange = viewModel::setGrayscale
+                                        )
+                                    },
+                                    {
+                                        ExpressiveDropdownItem(
+                                            icon = Icons.Rounded.PowerSettingsNew,
+                                            title = stringResource(R.string.display_stay_awake_title),
+                                            items = stayAwakeLabels,
+                                            selectedIndex = stayAwakeIndex,
+                                            onItemSelected = { viewModel.setStayAwakeMode(DisplayStudioViewModel.STAY_AWAKE_MODES[it]) }
+                                        )
+                                    },
+                                    {
+                                        ExpressiveDropdownItem(
+                                            icon = Icons.Rounded.Timer,
+                                            title = stringResource(R.string.display_long_press_title),
+                                            items = DisplayStudioViewModel.LONG_PRESS_PRESETS.map { "$it ms" },
+                                            selectedIndex = longPressIndex,
+                                            onItemSelected = { viewModel.setLongPressTimeout(DisplayStudioViewModel.LONG_PRESS_PRESETS[it]) }
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.TouchApp,
+                                            title = stringResource(R.string.display_touch_show_title),
+                                            summary = stringResource(R.string.display_touch_show_desc),
+                                            checked = viewModel.showTouchesEnabled,
+                                            onCheckedChange = viewModel::setShowTouches
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.Visibility,
+                                            title = stringResource(R.string.display_pointer_location_title),
+                                            summary = stringResource(R.string.display_pointer_location_desc),
+                                            checked = viewModel.pointerLocationEnabled,
+                                            onCheckedChange = viewModel::setPointerLocation
                                         )
                                     },
                                     {

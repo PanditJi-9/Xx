@@ -181,7 +181,7 @@ class NodeTuning(
             val field = path.substringAfterLast('/')
             return when {
                 control.key.startsWith(HardwareControlKey.STORAGE_QUEUE_PREFIX) -> {
-                    val match = Regex("^/sys/block/(mmcblk\\d+|sd[a-z]+|nvme\\d+n\\d+|vd[a-z]+)/queue/(scheduler|read_ahead_kb|nr_requests|rq_affinity)$").matchEntire(path)
+                    val match = Regex("^/sys/block/(mmcblk\\d+|sd[a-z]+|nvme\\d+n\\d+|vd[a-z]+)/queue/(scheduler|read_ahead_kb|nr_requests|rq_affinity|iostats|add_random)$").matchEntire(path)
                         ?: return false
                     control.key == HardwareControlKey.storageQueue(match.groupValues[1], field)
                 }

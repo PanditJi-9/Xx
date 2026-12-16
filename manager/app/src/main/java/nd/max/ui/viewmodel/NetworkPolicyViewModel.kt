@@ -50,6 +50,16 @@ class NetworkPolicyViewModel @Inject constructor(
     var wifiScanBusy by mutableStateOf(false); private set
     var wifiScanFailed by mutableStateOf(false); private set
 
+    var wifiScanThrottleAvailable by mutableStateOf(false); private set
+    var wifiScanThrottleEnabled by mutableStateOf(true); private set
+    var wifiScanThrottleBusy by mutableStateOf(false); private set
+    var wifiScanThrottleFailed by mutableStateOf(false); private set
+
+    var mobileDataAlwaysOnAvailable by mutableStateOf(false); private set
+    var mobileDataAlwaysOnEnabled by mutableStateOf(false); private set
+    var mobileDataAlwaysOnBusy by mutableStateOf(false); private set
+    var mobileDataAlwaysOnFailed by mutableStateOf(false); private set
+
     var wifiEnabled by mutableStateOf<Boolean?>(null); private set
     var wifiRestartBusy by mutableStateOf(false); private set
     var wifiRestartFailed by mutableStateOf(false); private set
@@ -66,6 +76,8 @@ class NetworkPolicyViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             privateDnsFailed = false
             wifiScanFailed = false
+            wifiScanThrottleFailed = false
+            mobileDataAlwaysOnFailed = false
             wifiRestartFailed = false
             mtuFailed = false
             applySnapshot(NetworkPolicyEngine.snapshot(context))
@@ -78,6 +90,10 @@ class NetworkPolicyViewModel @Inject constructor(
         privateDnsSpecifier = snapshot.privateDnsSpecifier
         wifiScanAvailable = snapshot.wifiScanAvailable
         wifiScanEnabled = snapshot.wifiScanEnabled
+        wifiScanThrottleAvailable = snapshot.wifiScanThrottleAvailable
+        wifiScanThrottleEnabled = snapshot.wifiScanThrottleEnabled
+        mobileDataAlwaysOnAvailable = snapshot.mobileDataAlwaysOnAvailable
+        mobileDataAlwaysOnEnabled = snapshot.mobileDataAlwaysOnEnabled
         wifiEnabled = snapshot.wifiEnabled
         interfaceName = snapshot.interfaceName
         mtu = snapshot.mtu
@@ -104,6 +120,30 @@ class NetworkPolicyViewModel @Inject constructor(
             applySnapshot(NetworkPolicyEngine.snapshot(context))
             wifiScanFailed = !accepted
             wifiScanBusy = false
+        }
+    }
+
+    fun setWifiScanThrottle(enabled: Boolean) {
+        if (wifiScanThrottleBusy) return
+        wifiScanThrottleBusy = true
+        wifiScanThrottleFailed = false
+        viewModelScope.launch(Dispatchers.IO) {
+            val accepted = NetworkPolicyEngine.setWifiScanThrottle(enabled)
+            applySnapshot(NetworkPolicyEngine.snapshot(context))
+            wifiScanThrottleFailed = !accepted
+            wifiScanThrottleBusy = false
+        }
+    }
+
+    fun setMobileDataAlwaysOn(enabled: Boolean) {
+        if (mobileDataAlwaysOnBusy) return
+        mobileDataAlwaysOnBusy = true
+        mobileDataAlwaysOnFailed = false
+        viewModelScope.launch(Dispatchers.IO) {
+            val accepted = NetworkPolicyEngine.setMobileDataAlwaysOn(enabled)
+            applySnapshot(NetworkPolicyEngine.snapshot(context))
+            mobileDataAlwaysOnFailed = !accepted
+            mobileDataAlwaysOnBusy = false
         }
     }
 

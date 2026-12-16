@@ -6,6 +6,7 @@
 package nd.max.ui.util
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
@@ -40,6 +41,10 @@ data class NetworkPolicySnapshot(
     val wifiEnabled: Boolean?,
     val interfaceName: String?,
     val mtu: Int?,
+    val wifiScanThrottleAvailable: Boolean = false,
+    val wifiScanThrottleEnabled: Boolean = true,
+    val mobileDataAlwaysOnAvailable: Boolean = false,
+    val mobileDataAlwaysOnEnabled: Boolean = false,
 )
 
 data class PrivateDnsProvider(val label: String, val host: String)
@@ -55,6 +60,8 @@ object NetworkPolicyEngine {
     private const val PRIVATE_DNS_MODE = "private_dns_mode"
     private const val PRIVATE_DNS_SPECIFIER = "private_dns_specifier"
     private const val WIFI_SCAN_ALWAYS = "wifi_scan_always_enabled"
+    private const val WIFI_SCAN_THROTTLE = "wifi_scan_throttle_enabled"
+    private const val MOBILE_DATA_ALWAYS_ON = "mobile_data_always_on"
     private const val INTERFACE_PATTERN = "^[A-Za-z0-9_.:-]+$"
     /**
      * اسم مضيف DoT فقط؛ يمنع المسافات ومحارف الصدفة من الوصول إلى مسار الجذر.
@@ -93,6 +100,10 @@ object NetworkPolicyEngine {
             ""
         }
         val iface = activeInterface(context)
+        val throttleAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val mobileAvailable = runCatching {
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+        }.getOrDefault(false)
         return NetworkPolicySnapshot(
             privateDnsSupported = privateDnsSupported,
             privateDnsMode = mode,
@@ -102,6 +113,16 @@ object NetworkPolicyEngine {
             wifiEnabled = wifiEnabled(context),
             interfaceName = iface,
             mtu = iface?.let(::readMtu),
+            // مفتاح أندرويد الافتراضي مفعّل (`1`) إن لم يكن مضبوطًا.
+            wifiScanThrottleAvailable = throttleAvailable,
+            wifiScanThrottleEnabled = if (throttleAvailable) {
+                (SettingsAccess.getDirect("global", WIFI_SCAN_THROTTLE) ?: "1") == "1"
+            } else {
+                true
+            },
+            mobileDataAlwaysOnAvailable = mobileAvailable,
+            mobileDataAlwaysOnEnabled = mobileAvailable &&
+                SettingsAccess.getDirect("global", MOBILE_DATA_ALWAYS_ON) == "1",
         )
     }
 
@@ -145,6 +166,23 @@ object NetworkPolicyEngine {
         Thread.sleep(120)
         // غياب المفتاح يعني الافتراضي «متوقف» لا «لم يتغيّر»؛ وإلا أُعلن فشل كاذب للإيقاف.
         val actual = SettingsAccess.getDirect("global", WIFI_SCAN_ALWAYS) ?: "0"
+        return written && actual == desired
+    }
+
+    fun setWifiScanThrottle(enabled: Boolean): Boolean {
+        val desired = if (enabled) "1" else "0"
+        val written = SettingsAccess.put("global", WIFI_SCAN_THROTTLE, desired)
+        Thread.sleep(120)
+        // غياب المفتاح = الافتراضي مفعّل (`1`) كما في قراءة اللقطة.
+        val actual = SettingsAccess.getDirect("global", WIFI_SCAN_THROTTLE) ?: "1"
+        return written && actual == desired
+    }
+
+    fun setMobileDataAlwaysOn(enabled: Boolean): Boolean {
+        val desired = if (enabled) "1" else "0"
+        val written = SettingsAccess.put("global", MOBILE_DATA_ALWAYS_ON, desired)
+        Thread.sleep(120)
+        val actual = SettingsAccess.getDirect("global", MOBILE_DATA_ALWAYS_ON)
         return written && actual == desired
     }
 

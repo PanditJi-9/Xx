@@ -4679,8 +4679,46 @@
     <string name="settings_reset_section">إعادة الضبط والبيانات</string>
     <string name="cpu_more_tools_note">قراءات إضافية والتحكّم اليدوي بالأنوية ومجموعات ارتباط المهام.</string>
     <string name="charging_more_details_note">هوية البطارية: حالتها وحكم صحّتها وسعتها الأصلية والكاملة.</string>
-    <string name="display_more_tools_note">مقياس الحركة وعكس الألوان وضبابية النوافذ ووضع أشعة الشمس وضبط ألوان اللوحة.</string>
+    <string name="display_more_tools_note">مقياس الحركة والتعتيم الإضافي والتدرّج الرمادي وإبقاء الشاشة مضاءة ومهلة الضغط المطوّل ومؤشّرات اللمس وعكس الألوان وضبابية النوافذ ووضع أشعة الشمس وضبط ألوان اللوحة.</string>
     <string name="zram_more_tools_note">اختيار الخوارزمية ومقايض الذاكرة وصيانة فورية وقراءات النواة.</string>
     <string name="thermal_more_details_note">نقاط الخنق لكل منطقة وأجهزة التبريد وجدول المناطق الحرارية الكامل.</string>
     <string name="network_more_details_note">إجماليات حركة الشبكة وذُراها منذ الإقلاع.</string>
+
+    <!-- دفعة ٢ من موسوعة الاقتراحات: مفاتيح الشبكة والعرض والشحن والتخزين. -->
+    <string name="net_tcp_low_latency_title">زمن تأخير TCP المنخفض</string>
+    <string name="net_tcp_low_latency_desc">يفضّل خفض زمن التأخير على الإنتاجية في اتصالات TCP. لا يظهر إلا إذا كشفت النواة العقدة tcp_low_latency.</string>
+    <string name="net_policy_wifi_scan_throttle">خنق مسح Wi-Fi</string>
+    <string name="net_policy_wifi_scan_throttle_desc">يحدّ التطبيقات الخلفية بأربع عمليات مسح لـWi-Fi كل دقيقتين. إيقافه يسرّع المسح ويستهلك بطارية أكثر.</string>
+    <string name="net_policy_mobile_title">شبكة الجوال</string>
+    <string name="net_policy_mobile_desc">سلوك بيانات الجوال، يُقرأ من الجهاز بعد كل تغيير.</string>
+    <string name="net_policy_mobile_always_on">بيانات الجوال نشطة دائمًا</string>
+    <string name="net_policy_mobile_always_on_desc">يبقي بيانات الجوال متصلة أثناء استخدام Wi-Fi، فيكون تبديل الشبكات أسرع بكلفة بطارية بسيطة.</string>
+    <string name="net_policy_write_failed">لم يتغيّر الإعداد؛ يعرض الصف القيمة التي احتفظ بها الجهاز.</string>
+    <string name="display_extra_dim_title">تعتيم إضافي</string>
+    <string name="display_extra_dim_desc">يُعتّم الشاشة دون الحد الأدنى المعتاد للسطوع من دون خفض الإضاءة الخلفية.</string>
+    <string name="display_extra_dim_level_title">قوة التعتيم الإضافي</string>
+    <string name="display_grayscale_title">تدرّج رمادي</string>
+    <string name="display_grayscale_desc">يعرض الشاشة بدرجات الرمادي على مستوى النظام (إمكانية وصول).</string>
+    <string name="display_stay_awake_title">إبقاء الشاشة مضاءة أثناء الشحن</string>
+    <string name="display_stay_awake_never">أبدًا</string>
+    <string name="display_stay_awake_ac">شاحن AC</string>
+    <string name="display_stay_awake_usb">USB</string>
+    <string name="display_stay_awake_wireless">شاحن لاسلكي</string>
+    <string name="display_stay_awake_any">أي شاحن</string>
+    <string name="display_long_press_title">مهلة الضغط المطوّل</string>
+    <string name="display_touch_show_title">إظهار اللمسات</string>
+    <string name="display_touch_show_desc">يرسم دائرة حيث تلمس الشاشة.</string>
+    <string name="display_pointer_location_title">موضع المؤشّر</string>
+    <string name="display_pointer_location_desc">يعرض إحداثيات اللمس ومسارات الحركة عبر الشاشة.</string>
+    <string name="charging_more_power_title">مزيد من عناصر التحكّم بالطاقة</string>
+    <string name="charging_more_power_note">حدّ موفّر البطارية والبطارية المتكيّفة ووضع الاستعداد للتطبيقات.</string>
+    <string name="charging_low_power_trigger_title">حدّ تشغيل موفّر البطارية</string>
+    <string name="charging_low_power_trigger_desc">نسبة البطارية التي يعمل عندها موفّر البطارية تلقائيًّا. الصفر يعني افتراضي النظام.</string>
+    <string name="charging_low_power_trigger_default">افتراضي النظام</string>
+    <string name="charging_adaptive_battery_title">بطارية متكيّفة</string>
+    <string name="charging_adaptive_battery_desc">يتوقّع استخدام التطبيقات ويحدّ النشاط الخلفي للتطبيقات التي تفتحها نادرًا.</string>
+    <string name="charging_app_standby_title">وضع الاستعداد للتطبيقات</string>
+    <string name="charging_app_standby_desc">يضع التطبيقات الخاملة في مجموعات استعداد لتقليل استهلاك البطارية في الخلفية.</string>
+    <string name="storage_tuning_iostats">إحصاءات الإدخال والإخراج (iostats)</string>
+    <string name="storage_tuning_add_random">إضافة عشوائية إلى الطابور (add_random)</string>
 </resources>

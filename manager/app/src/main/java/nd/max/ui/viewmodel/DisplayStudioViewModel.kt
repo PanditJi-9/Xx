@@ -79,6 +79,12 @@ class DisplayStudioViewModel @Inject constructor(
         val FONT_SCALE_PRESETS = listOf(0.85f, 1f, 1.15f, 1.3f)
         /** Preset screen-off timeouts in seconds, in the order shown to the user. */
         val SCREEN_TIMEOUT_PRESETS = listOf(15, 30, 60, 120, 300, 600, 1800)
+        /** Extra dim strength presets in percent, in the order shown to the user. */
+        val EXTRA_DIM_LEVEL_PRESETS = listOf(20, 40, 50, 70, 100)
+        /** Values of `stay_on_while_plugged_in`: never, AC, USB, wireless, any. */
+        val STAY_AWAKE_MODES = listOf(0, 1, 2, 4, 7)
+        /** Preset long-press timeouts in milliseconds. */
+        val LONG_PRESS_PRESETS = listOf(200, 300, 400, 500)
 
         /** مفتاح إعداد المنصّة الذي يقرؤه مدير النوافذ — مصدره واحد، ويحرسه اختبار. */
         internal const val WINDOW_BLUR_KEY = "disable_window_blurs"
@@ -116,6 +122,13 @@ class DisplayStudioViewModel @Inject constructor(
     var nightStartMinute by mutableStateOf(NightLightSchedule.DEFAULT_START_MINUTE); private set
     var nightEndMinute by mutableStateOf(NightLightSchedule.DEFAULT_END_MINUTE); private set
     var colorInversionEnabled by mutableStateOf(false); private set
+    var extraDimEnabled by mutableStateOf(false); private set
+    var extraDimLevel by mutableStateOf(50); private set
+    var grayscaleEnabled by mutableStateOf(false); private set
+    var stayAwakeMode by mutableStateOf(0); private set
+    var longPressTimeoutMs by mutableStateOf(400); private set
+    var showTouchesEnabled by mutableStateOf(false); private set
+    var pointerLocationEnabled by mutableStateOf(false); private set
 
     /**
      * ضبابية النوافذ الخلفية — إعداد المنصّة `disable_window_blurs` + أمر مدير النوافذ الفوريّ.
@@ -182,6 +195,18 @@ class DisplayStudioViewModel @Inject constructor(
             nightStartMinute = NightLightSchedule.startMinute(context)
             nightEndMinute = NightLightSchedule.endMinute(context)
             colorInversionEnabled = readSetting(resolver, "secure", "accessibility_display_inversion_enabled") == "1"
+            extraDimEnabled = readSetting(resolver, "secure", "reduce_bright_colors_activated") == "1"
+            extraDimLevel = readSetting(resolver, "secure", "reduce_bright_colors_level")
+                ?.toIntOrNull()?.coerceIn(0, 100) ?: 50
+            grayscaleEnabled =
+                readSetting(resolver, "secure", "accessibility_display_daltonizer_enabled") == "1" &&
+                readSetting(resolver, "secure", "accessibility_display_daltonizer") == "0"
+            stayAwakeMode = readSetting(resolver, "global", "stay_on_while_plugged_in")
+                ?.toIntOrNull()?.takeIf { it in STAY_AWAKE_MODES } ?: 0
+            longPressTimeoutMs = readSetting(resolver, "secure", "long_press_timeout")
+                ?.toIntOrNull()?.coerceAtLeast(100) ?: 400
+            showTouchesEnabled = readSetting(resolver, "system", "show_touches") == "1"
+            pointerLocationEnabled = readSetting(resolver, "system", "pointer_location") == "1"
             windowBlurDisabled = readSetting(resolver, "global", WINDOW_BLUR_KEY) == "1"
 
             isLoaded = true
@@ -343,6 +368,90 @@ class DisplayStudioViewModel @Inject constructor(
         colorInversionEnabled = enabled
         viewModelScope.launch(Dispatchers.IO) {
             nd.max.core.platform.SettingsAccess.put("secure", "accessibility_display_inversion_enabled", if (enabled) "1" else "0")
+        }
+    }
+
+    fun setExtraDim(enabled: Boolean) {
+        extraDimEnabled = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            val desired = if (enabled) "1" else "0"
+            SettingsAccess.put("secure", "reduce_bright_colors_activated", desired)
+            Thread.sleep(120)
+            val actual = readSetting(appContext.contentResolver, "secure", "reduce_bright_colors_activated")
+            extraDimEnabled = actual == "1"
+        }
+    }
+
+    fun setExtraDimLevel(level: Int) {
+        val clamped = level.coerceIn(0, 100)
+        val previous = extraDimLevel
+        extraDimLevel = clamped
+        viewModelScope.launch(Dispatchers.IO) {
+            SettingsAccess.put("secure", "reduce_bright_colors_level", clamped.toString())
+            Thread.sleep(120)
+            val actual = readSetting(appContext.contentResolver, "secure", "reduce_bright_colors_level")
+                ?.toIntOrNull()?.coerceIn(0, 100)
+            extraDimLevel = actual ?: previous
+        }
+    }
+
+    fun setGrayscale(enabled: Boolean) {
+        grayscaleEnabled = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            if (enabled) {
+                SettingsAccess.put("secure", "accessibility_display_daltonizer", "0")
+                SettingsAccess.put("secure", "accessibility_display_daltonizer_enabled", "1")
+            } else {
+                SettingsAccess.put("secure", "accessibility_display_daltonizer_enabled", "0")
+            }
+            Thread.sleep(150)
+            val mode = readSetting(appContext.contentResolver, "secure", "accessibility_display_daltonizer")
+            val active = readSetting(appContext.contentResolver, "secure", "accessibility_display_daltonizer_enabled") == "1"
+            grayscaleEnabled = if (enabled) active && mode == "0" else !active
+        }
+    }
+
+    fun setStayAwakeMode(mode: Int) {
+        val safe = if (mode in STAY_AWAKE_MODES) mode else 0
+        stayAwakeMode = safe
+        viewModelScope.launch(Dispatchers.IO) {
+            SettingsAccess.put("global", "stay_on_while_plugged_in", safe.toString())
+            Thread.sleep(120)
+            val actual = readSetting(appContext.contentResolver, "global", "stay_on_while_plugged_in")
+                ?.toIntOrNull()?.takeIf { it in STAY_AWAKE_MODES } ?: 0
+            stayAwakeMode = actual
+        }
+    }
+
+    fun setLongPressTimeout(ms: Int) {
+        val previous = longPressTimeoutMs
+        longPressTimeoutMs = ms
+        viewModelScope.launch(Dispatchers.IO) {
+            SettingsAccess.put("secure", "long_press_timeout", ms.toString())
+            Thread.sleep(120)
+            val actual = readSetting(appContext.contentResolver, "secure", "long_press_timeout")
+                ?.toIntOrNull()?.coerceAtLeast(100)
+            longPressTimeoutMs = actual ?: previous
+        }
+    }
+
+    fun setShowTouches(enabled: Boolean) {
+        showTouchesEnabled = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            val desired = if (enabled) "1" else "0"
+            SettingsAccess.put("system", "show_touches", desired)
+            Thread.sleep(120)
+            showTouchesEnabled = readSetting(appContext.contentResolver, "system", "show_touches") == "1"
+        }
+    }
+
+    fun setPointerLocation(enabled: Boolean) {
+        pointerLocationEnabled = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            val desired = if (enabled) "1" else "0"
+            SettingsAccess.put("system", "pointer_location", desired)
+            Thread.sleep(120)
+            pointerLocationEnabled = readSetting(appContext.contentResolver, "system", "pointer_location") == "1"
         }
     }
 

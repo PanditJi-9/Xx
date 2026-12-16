@@ -79,5 +79,7 @@ private fun storageControlTitle(control: NodeControl): String = stringResource(w
     "read_ahead_kb" -> R.string.storage_tuning_read_ahead
     "nr_requests" -> R.string.storage_tuning_requests
     "rq_affinity" -> R.string.storage_tuning_affinity
+    "iostats" -> R.string.storage_tuning_iostats
+    "add_random" -> R.string.storage_tuning_add_random
     else -> R.string.storage_tuning_title
 })

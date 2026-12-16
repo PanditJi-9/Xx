@@ -63,6 +63,11 @@ enum class BatteryHealthVerdict { Good, Overheat, Dead, OverVoltage, Cold, Unkno
  */
 private const val LOW_POWER_KEY = "low_power"
 
+/** مفاتيح إعدادات الطاقة الثانوية في `Settings.Global` بأسمائها النصّية. */
+private const val LOW_POWER_TRIGGER_KEY = "low_power_trigger_level"
+private const val ADAPTIVE_BATTERY_KEY = "adaptive_battery_management_enabled"
+private const val APP_STANDBY_KEY = "app_standby_enabled"
+
 class ChargingViewModel : ViewModel() {
 
     companion object {
@@ -176,6 +181,12 @@ class ChargingViewModel : ViewModel() {
 
     var batterySaverEnabled by mutableStateOf(false)
         private set
+    var lowPowerTriggerLevel by mutableStateOf(0)
+        private set
+    var adaptiveBatteryEnabled by mutableStateOf(true)
+        private set
+    var appStandbyEnabled by mutableStateOf(true)
+        private set
 
     private var batteryDir: String? = null
     private var pollJob: kotlinx.coroutines.Job? = null
@@ -251,6 +262,15 @@ class ChargingViewModel : ViewModel() {
             batterySaverEnabled = runCatching {
                 Settings.Global.getInt(context.contentResolver, LOW_POWER_KEY, 0) == 1
             }.getOrDefault(false)
+            lowPowerTriggerLevel = runCatching {
+                Settings.Global.getInt(context.contentResolver, LOW_POWER_TRIGGER_KEY, 0)
+            }.getOrDefault(0).coerceIn(0, 75)
+            adaptiveBatteryEnabled = runCatching {
+                Settings.Global.getInt(context.contentResolver, ADAPTIVE_BATTERY_KEY, 1) == 1
+            }.getOrDefault(true)
+            appStandbyEnabled = runCatching {
+                Settings.Global.getInt(context.contentResolver, APP_STANDBY_KEY, 1) == 1
+            }.getOrDefault(true)
 
             refreshStats()
             startPolling()
@@ -485,6 +505,48 @@ class ChargingViewModel : ViewModel() {
     private fun applyChargeLimitInternal(percent: Int): ChargingHardwareBackend.Outcome {
         val path = chargeLimitNodePath
         return ChargingHardwareBackend.write(path, percent.toString())
+    }
+
+    private fun readGlobalSetting(key: String): String? =
+        nd.max.core.platform.SettingsAccess.getDirect("global", key)
+            ?: nd.max.core.privilege.RootCommands.cmd("settings get global $key").exec()
+                .out.joinToString("").trim()
+                .takeIf { it.isNotEmpty() && it != "null" }
+
+    fun setLowPowerTriggerLevel(level: Int) {
+        val clamped = level.coerceIn(0, 75)
+        val previous = lowPowerTriggerLevel
+        lowPowerTriggerLevel = clamped
+        viewModelScope.launch(Dispatchers.IO) {
+            nd.max.core.platform.SettingsAccess.put("global", LOW_POWER_TRIGGER_KEY, clamped.toString())
+            delay(120)
+            val actual = readGlobalSetting(LOW_POWER_TRIGGER_KEY)?.toIntOrNull()?.coerceIn(0, 75)
+            lowPowerTriggerLevel = actual ?: previous
+        }
+    }
+
+    fun setAdaptiveBattery(enabled: Boolean) {
+        val previous = adaptiveBatteryEnabled
+        adaptiveBatteryEnabled = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            val desired = if (enabled) "1" else "0"
+            nd.max.core.platform.SettingsAccess.put("global", ADAPTIVE_BATTERY_KEY, desired)
+            delay(120)
+            val actual = readGlobalSetting(ADAPTIVE_BATTERY_KEY)
+            adaptiveBatteryEnabled = actual?.let { it == "1" } ?: previous
+        }
+    }
+
+    fun setAppStandby(enabled: Boolean) {
+        val previous = appStandbyEnabled
+        appStandbyEnabled = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            val desired = if (enabled) "1" else "0"
+            nd.max.core.platform.SettingsAccess.put("global", APP_STANDBY_KEY, desired)
+            delay(120)
+            val actual = readGlobalSetting(APP_STANDBY_KEY)
+            appStandbyEnabled = actual?.let { it == "1" } ?: previous
+        }
     }
 
     fun setBatterySaver(enabled: Boolean) {

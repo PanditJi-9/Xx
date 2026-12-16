@@ -460,6 +460,7 @@ object PersistRestorer {
             MaxManagerProps.Network.TCP_FASTOPEN to "/proc/sys/net/ipv4/tcp_fastopen",
             MaxManagerProps.Network.TCP_SACK to "/proc/sys/net/ipv4/tcp_sack",
             MaxManagerProps.Network.TCP_ECN to "/proc/sys/net/ipv4/tcp_ecn",
+            MaxManagerProps.Network.TCP_LOW_LATENCY to "/proc/sys/net/ipv4/tcp_low_latency",
         ).forEach { (prop, path) ->
             val saved = PropertyUtils.get(prop)
             if (saved == "0" || saved == "1") tally.write(path, saved)

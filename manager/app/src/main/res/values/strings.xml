@@ -4733,8 +4733,46 @@
     <string name="settings_reset_section">Reset and data</string>
     <string name="cpu_more_tools_note">Extra readings, manual per-core control and affinity groups.</string>
     <string name="charging_more_details_note">Battery identity: status, health verdict, design capacity and full capacity.</string>
-    <string name="display_more_tools_note">Animation scale, color inversion, window blur, sunlight mode and panel color tuning.</string>
+    <string name="display_more_tools_note">Animation scale, extra dim, grayscale, stay awake, long press delay, touch indicators, color inversion, window blur, sunlight mode and panel color tuning.</string>
     <string name="zram_more_tools_note">Codec choice, swappiness, instant maintenance and kernel facts.</string>
     <string name="thermal_more_details_note">Per-zone trip points, cooling devices and the full table of thermal zones.</string>
     <string name="network_more_details_note">Traffic totals and peaks since boot.</string>
+
+    <!-- دفعة ٢ من موسوعة الاقتراحات: مفاتيح الشبكة والعرض والشحن والتخزين. -->
+    <string name="net_tcp_low_latency_title">TCP low latency</string>
+    <string name="net_tcp_low_latency_desc">Prioritises latency over throughput for TCP connections. Only shown when the kernel exposes tcp_low_latency.</string>
+    <string name="net_policy_wifi_scan_throttle">Throttle Wi-Fi scans</string>
+    <string name="net_policy_wifi_scan_throttle_desc">Limits background apps to four Wi-Fi scans every two minutes. Turning it off speeds up scanning and uses more battery.</string>
+    <string name="net_policy_mobile_title">Mobile network</string>
+    <string name="net_policy_mobile_desc">Mobile data behaviour, read back from the device after every change.</string>
+    <string name="net_policy_mobile_always_on">Mobile data always active</string>
+    <string name="net_policy_mobile_always_on_desc">Keeps mobile data connected while on Wi-Fi, so switching networks is faster at a small battery cost.</string>
+    <string name="net_policy_write_failed">The setting did not change; the row shows the value the device kept.</string>
+    <string name="display_extra_dim_title">Extra dim</string>
+    <string name="display_extra_dim_desc">Dims the screen below the normal minimum brightness without lowering the backlight.</string>
+    <string name="display_extra_dim_level_title">Extra dim strength</string>
+    <string name="display_grayscale_title">Grayscale</string>
+    <string name="display_grayscale_desc">Shows the screen in shades of gray system-wide (accessibility).</string>
+    <string name="display_stay_awake_title">Stay awake while charging</string>
+    <string name="display_stay_awake_never">Never</string>
+    <string name="display_stay_awake_ac">AC charger</string>
+    <string name="display_stay_awake_usb">USB</string>
+    <string name="display_stay_awake_wireless">Wireless charger</string>
+    <string name="display_stay_awake_any">Any charger</string>
+    <string name="display_long_press_title">Long press delay</string>
+    <string name="display_touch_show_title">Show touches</string>
+    <string name="display_touch_show_desc">Draws a circle where you touch the screen.</string>
+    <string name="display_pointer_location_title">Pointer location</string>
+    <string name="display_pointer_location_desc">Shows touch coordinates and movement trails across the screen.</string>
+    <string name="charging_more_power_title">More power controls</string>
+    <string name="charging_more_power_note">Battery saver trigger, adaptive battery and app standby.</string>
+    <string name="charging_low_power_trigger_title">Battery saver trigger</string>
+    <string name="charging_low_power_trigger_desc">Battery percentage at which battery saver turns on automatically. Zero uses the system default.</string>
+    <string name="charging_low_power_trigger_default">System default</string>
+    <string name="charging_adaptive_battery_title">Adaptive battery</string>
+    <string name="charging_adaptive_battery_desc">Predicts app use and limits background activity for apps you rarely open.</string>
+    <string name="charging_app_standby_title">App standby</string>
+    <string name="charging_app_standby_desc">Groups idle apps into standby buckets to reduce background battery use.</string>
+    <string name="storage_tuning_iostats">I/O statistics (iostats)</string>
+    <string name="storage_tuning_add_random">Add random entropy (add_random)</string>
 </resources>

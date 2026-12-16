@@ -101,7 +101,7 @@ fun NetworkSchedulerScreen(
             technicalDetail = KERNEL_SOURCES
         )
 
-        false -> if (policyViewModel.privateDnsSupported || policyViewModel.wifiScanAvailable) {
+        false -> if (policyViewModel.privateDnsSupported || policyViewModel.wifiScanAvailable || policyViewModel.mobileDataAlwaysOnAvailable) {
             null
         } else {
             MaxCondition(
@@ -136,6 +136,7 @@ fun NetworkSchedulerScreen(
             )
             PrivateDnsSection(policyViewModel)
             WifiPolicySection(policyViewModel)
+            MobilePolicySection(policyViewModel)
             MtuSection(policyViewModel)
             SchedulerSection(
                 vm = viewModel,
@@ -227,6 +228,15 @@ private fun NetworkSection(
                 icon = Icons.Rounded.Warning,
                 checked = vm.tcpEcnEnabled,
                 onCheckedChange = vm::setTcpEcn
+            )
+        }
+        if (vm.hasTcpLowLatency) add {
+            MaxSwitchRow(
+                title = stringResource(R.string.net_tcp_low_latency_title),
+                subtitle = stringResource(R.string.net_tcp_low_latency_desc),
+                icon = Icons.Rounded.Speed,
+                checked = vm.tcpLowLatencyEnabled,
+                onCheckedChange = vm::setTcpLowLatency
             )
         }
     }
@@ -493,6 +503,17 @@ private fun WifiPolicySection(vm: NetworkPolicyViewModel) {
                 enabled = !vm.wifiScanBusy,
                 onCheckedChange = vm::setWifiScan
             )
+            if (vm.wifiScanThrottleAvailable) {
+                MaxGroupDivider()
+                MaxSwitchRow(
+                    title = stringResource(R.string.net_policy_wifi_scan_throttle),
+                    subtitle = stringResource(R.string.net_policy_wifi_scan_throttle_desc),
+                    icon = Icons.Rounded.Speed,
+                    checked = vm.wifiScanThrottleEnabled,
+                    enabled = !vm.wifiScanThrottleBusy,
+                    onCheckedChange = vm::setWifiScanThrottle
+                )
+            }
             MaxGroupDivider()
             MaxRow(
                 title = stringResource(R.string.net_policy_wifi_restart),
@@ -508,6 +529,9 @@ private fun WifiPolicySection(vm: NetworkPolicyViewModel) {
         }
         if (vm.wifiScanFailed) {
             PolicyNote(stringResource(R.string.net_policy_wifi_scan_failed))
+        }
+        if (vm.wifiScanThrottleFailed) {
+            PolicyNote(stringResource(R.string.net_policy_write_failed))
         }
         if (vm.wifiRestartFailed) {
             PolicyNote(stringResource(R.string.net_policy_wifi_restart_failed))
@@ -527,6 +551,30 @@ private fun WifiPolicySection(vm: NetworkPolicyViewModel) {
             text = stringResource(R.string.net_policy_wifi_restart_body),
             style = MaterialTheme.typography.bodyMedium
         )
+    }
+}
+
+@Composable
+private fun MobilePolicySection(vm: NetworkPolicyViewModel) {
+    if (!vm.mobileDataAlwaysOnAvailable) return
+
+    MaxSection(
+        title = stringResource(R.string.net_policy_mobile_title),
+        description = stringResource(R.string.net_policy_mobile_desc)
+    ) {
+        MaxGroup {
+            MaxSwitchRow(
+                title = stringResource(R.string.net_policy_mobile_always_on),
+                subtitle = stringResource(R.string.net_policy_mobile_always_on_desc),
+                icon = Icons.Rounded.NetworkCheck,
+                checked = vm.mobileDataAlwaysOnEnabled,
+                enabled = !vm.mobileDataAlwaysOnBusy,
+                onCheckedChange = vm::setMobileDataAlwaysOn
+            )
+        }
+        if (vm.mobileDataAlwaysOnFailed) {
+            PolicyNote(stringResource(R.string.net_policy_write_failed))
+        }
     }
 }
 

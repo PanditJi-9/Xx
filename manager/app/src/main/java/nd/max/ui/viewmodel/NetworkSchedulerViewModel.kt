@@ -47,6 +47,7 @@ class NetworkSchedulerViewModel : ViewModel() {
         private const val TCP_FASTOPEN = "/proc/sys/net/ipv4/tcp_fastopen"
         private const val TCP_SACK = "/proc/sys/net/ipv4/tcp_sack"
         private const val TCP_ECN = "/proc/sys/net/ipv4/tcp_ecn"
+        private const val TCP_LOW_LATENCY = "/proc/sys/net/ipv4/tcp_low_latency"
 
         // ---- Scheduler (/proc/sys/kernel) ----
         private const val PROC_KERNEL = "/proc/sys/kernel"
@@ -88,6 +89,7 @@ class NetworkSchedulerViewModel : ViewModel() {
         private const val PROP_TCP_FASTOPEN = MaxManagerProps.Network.TCP_FASTOPEN
         private const val PROP_TCP_SACK = MaxManagerProps.Network.TCP_SACK
         private const val PROP_TCP_ECN = MaxManagerProps.Network.TCP_ECN
+        private const val PROP_TCP_LOW_LATENCY = MaxManagerProps.Network.TCP_LOW_LATENCY
 
         private const val PROP_BORE = MaxManagerProps.Scheduler.BORE
         private const val PROP_AUTOGROUP = MaxManagerProps.Scheduler.AUTOGROUP
@@ -125,6 +127,9 @@ class NetworkSchedulerViewModel : ViewModel() {
 
     var hasTcpEcn by mutableStateOf(false); private set
     var tcpEcnEnabled by mutableStateOf(false); private set
+
+    var hasTcpLowLatency by mutableStateOf(false); private set
+    var tcpLowLatencyEnabled by mutableStateOf(false); private set
 
     // ---- Scheduler state ----
     var hasBore by mutableStateOf(false); private set
@@ -213,6 +218,12 @@ class NetworkSchedulerViewModel : ViewModel() {
                 tcpEcnEnabled = isOn(readNode(TCP_ECN))
             }
 
+            hasTcpLowLatency = nodeExists(TCP_LOW_LATENCY)
+            if (hasTcpLowLatency) {
+                applySavedBool(PROP_TCP_LOW_LATENCY, TCP_LOW_LATENCY)
+                tcpLowLatencyEnabled = isOn(readNode(TCP_LOW_LATENCY))
+            }
+
             hasBore = nodeExists(SCHED_BORE)
             if (hasBore) {
                 applySavedBool(PROP_BORE, SCHED_BORE)
@@ -274,7 +285,7 @@ class NetworkSchedulerViewModel : ViewModel() {
             loadGenericTunables()
 
             isAvailable = hasTcpCongestion || hasSyncookies || hasTcpReuse || hasTcpFastopen ||
-                hasTcpSack || hasTcpEcn || hasBore || hasAutogroup || hasChildRunsFirst ||
+                hasTcpSack || hasTcpEcn || hasTcpLowLatency || hasBore || hasAutogroup || hasChildRunsFirst ||
                 hasSchedstats || hasTunableScaling || hasCstateAware || hasUclampMax ||
                 hasUclampMin || hasPrintk || genericTunables.isNotEmpty()
         }
@@ -366,6 +377,10 @@ class NetworkSchedulerViewModel : ViewModel() {
     fun setTcpEcn(enabled: Boolean) = setBoolNode(
         TCP_ECN, PROP_TCP_ECN, enabled
     ) { tcpEcnEnabled = it }
+
+    fun setTcpLowLatency(enabled: Boolean) = setBoolNode(
+        TCP_LOW_LATENCY, PROP_TCP_LOW_LATENCY, enabled
+    ) { tcpLowLatencyEnabled = it }
 
     // ---- Scheduler setters ----
 

@@ -296,6 +296,55 @@ fun ChargingScreen(
                 }
             }
 
+            // **«الأهمّ أوّلًا»:** إعدادات الطاقة الثانوية (حدّ موفّر البطارية والبطارية
+            // المتكيّفة ووضع الاستعداد) خلف طيّة واحدة مغلقة — لا تُحذف قدرة ولا يُخفى خيار.
+            item(key = "charging_more_power") {
+                var triggerLevel by remember(viewModel.lowPowerTriggerLevel) {
+                    mutableStateOf(viewModel.lowPowerTriggerLevel.toFloat())
+                }
+                MaxSection(
+                    title = stringResource(R.string.charging_more_power_title),
+                    description = stringResource(R.string.charging_more_power_note),
+                    collapsible = true,
+                    initiallyExpanded = false,
+                ) {
+                    MaxGroup {
+                        MaxSliderRow(
+                            title = stringResource(R.string.charging_low_power_trigger_title),
+                            subtitle = stringResource(R.string.charging_low_power_trigger_desc),
+                            value = triggerLevel.coerceIn(0f, 75f),
+                            onValueChange = { triggerLevel = it },
+                            valueText = if (triggerLevel.toInt() == 0) {
+                                stringResource(R.string.charging_low_power_trigger_default)
+                            } else {
+                                "$LTR_MARK${triggerLevel.toInt()}%$LTR_MARK"
+                            },
+                            valueRange = 0f..75f,
+                            steps = 14,
+                            onValueChangeFinished = {
+                                viewModel.setLowPowerTriggerLevel(triggerLevel.toInt())
+                            }
+                        )
+                        MaxGroupDivider()
+                        MaxSwitchRow(
+                            title = stringResource(R.string.charging_adaptive_battery_title),
+                            subtitle = stringResource(R.string.charging_adaptive_battery_desc),
+                            icon = Icons.Rounded.BatterySaver,
+                            checked = viewModel.adaptiveBatteryEnabled,
+                            onCheckedChange = viewModel::setAdaptiveBattery
+                        )
+                        MaxGroupDivider()
+                        MaxSwitchRow(
+                            title = stringResource(R.string.charging_app_standby_title),
+                            subtitle = stringResource(R.string.charging_app_standby_desc),
+                            icon = Icons.Rounded.BatteryChargingFull,
+                            checked = viewModel.appStandbyEnabled,
+                            onCheckedChange = viewModel::setAppStandby
+                        )
+                    }
+                }
+            }
+
             // ── هوية البطارية: ما نقلته شاشة البطارية المنفصلة ──────────────
             // **«الأهمّ أوّلًا»:** الحالة الحيّة والتحكّم فيما يُشحن فوق؛ أما هوية البطارية
             // (الحالة، وحكم الصحّة، والسعتان) فقراءة تعريفية نادرة تُطلب، فتجتمع في طيّة

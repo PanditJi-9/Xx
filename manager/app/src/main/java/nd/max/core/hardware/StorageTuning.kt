@@ -30,6 +30,8 @@ object StorageTuning {
                     "read_ahead_kb" to NodeValueFormat.Number(0, 4096, 128),
                     "nr_requests" to NodeValueFormat.Number(4, 1024, 16),
                     "rq_affinity" to NodeValueFormat.Number(0, 2),
+                    "iostats" to NodeValueFormat.Number(0, 1),
+                    "add_random" to NodeValueFormat.Number(0, 1),
                 )
                 for ((field, format) in fields) {
                     val value = format.normalise(io.read("$queue/$field")) ?: continue

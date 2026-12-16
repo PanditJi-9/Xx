@@ -51,6 +51,9 @@ enum class VmTunable(val path: String, val min: Long, val max: Long, val step: L
 
     /** ١ = اسمح لعمليّة التخصيص بقتل نفسها عند نفاد الذاكرة. */
     OOM_KILL_ALLOCATING_TASK("/proc/sys/vm/oom_kill_allocating_task", 0, 1, 1),
+
+    /** عدد الصفحات التي تُقرأ في عمليّة إدخال/إخراج واحدة من القرص (٠–٣). */
+    PAGE_CLUSTER("/proc/sys/vm/page-cluster", 0, 3, 1),
 }
 
 /** نتيجة محاولة كتابة — لا `Boolean` واحد يخلط الرفض بالفشل. */

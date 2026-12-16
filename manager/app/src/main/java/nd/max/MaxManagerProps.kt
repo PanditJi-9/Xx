@@ -200,6 +200,7 @@ object MaxManagerProps {
         const val TCP_FASTOPEN = "persist.sys.maxmanager.custom_tcp_fastopen"
         const val TCP_SACK = "persist.sys.maxmanager.custom_tcp_sack"
         const val TCP_ECN = "persist.sys.maxmanager.custom_tcp_ecn"
+        const val TCP_LOW_LATENCY = "persist.sys.maxmanager.custom_tcp_low_latency"
     }
 
     // ------------------------------------------------------------------
