@@ -30368,7 +30368,9 @@ Glance نفسه Apache-2.0 وقائم في الاعتمادات أصلًا.
   دُفع إلى `main`. **ملاحظة أمانة:** الدفع حمل معه أيضًا الالتزام المحلي السابق `75e80e14`
   («feat(gamespace): add GameSpaceHostBridge…»، ٨ ملفات Kotlin/بيان/اختبارات) الذي كان `main` متقدّمًا به
   على `origin/main` قبل هذه الجولة ولم يكن من كتاب هذه الجولة؛ تعديلات اللقطات لم تمسّ Kotlin.
-- **حكم بناء MaxManager** `49564155734` على `44a18856`: **PENDING_CI**. وتشغيل التوثيق `49564155601`: **PENDING_DOCS_CI**.
+- **حكم بناء MaxManager** `49564155734` على `44a18856`: **failure** — لم يفشل التصريف ولا الاختبارات ولا التغليف، بل
+  خطوة «Measure release DEX semantics» بعد البناء: `device_path_strings 279 > 278` (السبب والعلاج في تكملة ٣٢٨).
+  وتشغيل التوثيق `49564155601`: **success**.
 
 #### ④ الحدود الصادقة
 
@@ -30485,3 +30487,47 @@ Glance نفسه Apache-2.0 وقائم في الاعتمادات أصلًا.
 - بقية اللغات (٨٣) تبقى ناقصة المفاتيح الاثني عشر الجديدة بلا فشل بوابة (§0.2) — التزامن بأمر المالك.
 - لا كود منقول ولا مرجع فكري جديد في هذه الجولة.
 
+
+---
+
+### تكملة ٣٢٨ — بناء الإصدار كان يسقط على ميزانية مسارات DEX بعد نجاح التصريف والاختبارات (2026-12-16)
+
+**طلب المالك:** «اصلح مشكلة البناء».
+
+#### ① العطب المُقاس
+
+- التشغيل `49714055722` على `34250362` (المهمة `Build MaxManager`، id `153141338138`) فشل عند الخطوة ٤٣ وحدها:
+  `:app:compileReleaseKotlin` و`:app:testReleaseUnitTest` و`:app:assembleRelease` نجحت كلها
+  (`BUILD SUCCESSFUL in 4m 54s`)، ثم سقطت «Measure release DEX semantics (reuse the assembled R8 output)» بـ:
+  `✗ semantic_budget:device_path_strings: minifyReleaseWithR8 — 279 > الميزانية 278` ·
+  `عوائق: 1` · الدلالة: `عربيّ 1731` · `سكربتات 0` · `نصوص أوامر 58` · `مسارات جهاز 279`.
+- السبب ليس عطبًا في الكود: التزامات الضبط `b418d38b` أضافت مسارات جهاز مشروعة
+  `/proc/sys/net/ipv4/tcp_low_latency` (في `PersistRestorer.kt` و`NetworkSchedulerViewModel.kt`)
+  و`/proc/sys/vm/page-cluster` (في `VmTuning.kt`)، فارتفع العدد الفعلي في DEX من 278 إلى 279،
+  بينما `tools/idea_leak_budget.json` بقي على 278.
+
+#### ② الإصلاح
+
+- `device_path_strings` رُفع إلى **279** في `tools/idea_leak_budget.json`، وأُضيف إلى `_comment` قياس
+  `34250362` (تشغيل `49714055722`) وتفسير الزيادة +1 بالمسارين الجديدين. بقية الحدود لم تُمسّ
+  (`arabic_chars 1750` · `script_strings 0` · `shell_marker_strings 60`).
+- `python3 -m json.tool tools/idea_leak_budget.json` سليم، و`python3 tools/apk_leak_scan.py --self-test`
+  مرّ (13 حالة معروفة)، و`git diff --check` نظيف.
+- الالتزام `62da3700` «fix(protection): raise device-path budget to measured DEX 279 and explain the new
+  tuning paths» دُفع إلى `main` (سطران في ملف واحد؛ لا Kotlin ولا موارد ولا نصوص).
+- تصحيح سجل تكملة ٣٢٧ أعلاه: `49564155734` = **failure** بسبب هذه الميزانية (لا بسبب اللقطات ولا الكود)،
+  وتشغيل التوثيق `49564155601` = **success**.
+
+#### ③ حكم CI
+
+- **MaxManager `49805513994`** على `62da3700`: **success** (`status=completed`، `conclusion=success`،
+  مدة 17m44s، 13:16←13:34 UTC). الخطوات كلها خضراء بما فيها Contract gates وTests + assemble + package
+  وMeasure release DEX semantics وValidate Manager APK وCompile Flashable Zip وUpload To Telegram.
+- `pages build and deployment` `49805509502` على `62da3700`: **success**.
+- الحكم قُرئ من `gh run view` بعد اكتمال `gh run watch`؛ لا ادّعاء من التوقّع.
+
+#### ④ الحدود الصادقة
+
+- الإصلاح يرفع السقف إلى القياس الفعلي (279) ولا يخفّض عدد المسارات؛ أي زيادة جديدة تستدعي معايرة
+  مفسّرة في `_comment` قبل رفع السقف (كما يشترط نصّ الملفّ).
+- لا بناء ولا اختبار محليًّا (§0.10) — الحكم من Actions وحده.

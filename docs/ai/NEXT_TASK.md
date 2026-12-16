@@ -6467,7 +6467,7 @@ ls /vendor/lib64/ | grep -i 'libc++_shared\|libbinder_ndk'   # شرطان لتح
 **القياس:** `screenshot_gallery --assert`: ٧٦/٧٦ إطارًا، ١٠ مجموعات · `readme_assets --assert` · `store_thumbnails --assert` ·
 `kt_balance --assert` (٣٨٦٤ ملفًا) · `code_health --assert` · `git diff --check` — كلها خضراء. لا Kotlin/موارد/نصوص جديدة.
 الالتزام `44a18856` مدفوع إلى `main` (حمل معه `75e80e14` السابق غير المدفوع، وليس من هذه الجولة — بلا تعديل Kotlin منها).
-**CI:** MaxManager `49564155734` = PENDING_CI · MaxManager docs `49564155601` = PENDING_DOCS_CI.
+**CI:** MaxManager `49564155734` = failure (خطوة ميزانية DEX الدلالية بعد نجاح البناء: `device_path_strings 279 > 278`؛ انظر `BUILD-DEVICE-PATH-279-01`) · MaxManager docs `49564155601` = success.
 
 **المتبقّي:**
 1. فتح `README.md`/`README.ar.md` أو `docs/screenshots/README.md` على GitHub ومراجعة اللقطات الست بالعين؛
@@ -6490,3 +6490,23 @@ CPU، الشحن، العرض، Zram، الحرارة، الشبكة (تفاصي
 2. إن ظهرت شاشة أخرى لم تُشمَل (مثل إعدادات لكل تطبيق) تُطبَّق القاعدة نفسها عليها لا تُنشأ طيّة ثانية.
 3. الحكم على ترجمة واختبارات release يبقى من Actions فقط (§0.10) — لا بناء محليًّا.
 4. النصوص الجديدة بالإنجليزية والعربية فقط؛ بقية اللغات ناقصة المفاتيح بلا فشل بوابة حتى أمر «زامن».
+
+
+## BUILD-DEVICE-PATH-279-01 — ميزانية مسارات DEX كانت 278 والقياس 279 — 2026-12-16
+
+**الحالة:** DONE — بناء `62da3700` نجح في Actions؛ التعديل ملفّ ميزانية واحد بلا كود.
+
+**العطب:** التشغيل `49714055722` على `34250362`: التصريف والاختبارات و`assembleRelease` نجحت، ثم سقطت
+خطوة «Measure release DEX semantics»: `device_path_strings 279 > الميزانية 278` (1731 حرفًا عربيًّا ·
+0 سكربتات · 58 نصّ أوامر · 279 مسار جهاز). المصدر: مسارا الضبط الجديدان في `b418d38b`
+(`/proc/sys/net/ipv4/tcp_low_latency` و`/proc/sys/vm/page-cluster`).
+
+**الإصلاح:** رفع `device_path_strings` إلى 279 في `tools/idea_leak_budget.json` وتوثيق القياس والسبب في
+`_comment`؛ الالتزام `62da3700` مدفوع إلى `main`. صُحّح أيضًا سجل `SCREENSHOTS-OWNER-01`
+(`49564155734` = failure بسبب الميزانية؛ docs `49564155601` = success).
+
+**CI:** MaxManager `49805513994` على `62da3700` = **success** (17m44s) · pages `49805509502` = **success**.
+
+**المتبقّي:**
+1. أي مسار جهاز جديد مستقبلًا يستدعي معايرة DEX وشرحًا في `_comment` بدل رفع السقف أعمى.
+2. لا شيء عالق في بناء `main` الحالي.
