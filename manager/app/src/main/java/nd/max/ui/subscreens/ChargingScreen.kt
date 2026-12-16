@@ -322,7 +322,7 @@ fun ChargingScreen(
                             valueRange = 0f..75f,
                             steps = 14,
                             onValueChangeFinished = {
-                                viewModel.setLowPowerTriggerLevel(triggerLevel.toInt())
+                                viewModel.applyLowPowerTriggerLevel(triggerLevel.toInt())
                             }
                         )
                         MaxGroupDivider()

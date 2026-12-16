@@ -382,7 +382,7 @@ class DisplayStudioViewModel @Inject constructor(
         }
     }
 
-    fun setExtraDimLevel(level: Int) {
+    fun applyExtraDimLevel(level: Int) {
         val clamped = level.coerceIn(0, 100)
         val previous = extraDimLevel
         extraDimLevel = clamped
@@ -411,7 +411,7 @@ class DisplayStudioViewModel @Inject constructor(
         }
     }
 
-    fun setStayAwakeMode(mode: Int) {
+    fun applyStayAwakeMode(mode: Int) {
         val safe = if (mode in STAY_AWAKE_MODES) mode else 0
         stayAwakeMode = safe
         viewModelScope.launch(Dispatchers.IO) {

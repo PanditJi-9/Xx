@@ -315,7 +315,7 @@ fun DisplayStudioScreen(
                                             items = DisplayStudioViewModel.EXTRA_DIM_LEVEL_PRESETS.map { "$it%" },
                                             enabled = viewModel.extraDimEnabled,
                                             selectedIndex = extraDimIndex,
-                                            onItemSelected = { viewModel.setExtraDimLevel(DisplayStudioViewModel.EXTRA_DIM_LEVEL_PRESETS[it]) }
+                                            onItemSelected = { viewModel.applyExtraDimLevel(DisplayStudioViewModel.EXTRA_DIM_LEVEL_PRESETS[it]) }
                                         )
                                     },
                                     {
@@ -333,7 +333,7 @@ fun DisplayStudioScreen(
                                             title = stringResource(R.string.display_stay_awake_title),
                                             items = stayAwakeLabels,
                                             selectedIndex = stayAwakeIndex,
-                                            onItemSelected = { viewModel.setStayAwakeMode(DisplayStudioViewModel.STAY_AWAKE_MODES[it]) }
+                                            onItemSelected = { viewModel.applyStayAwakeMode(DisplayStudioViewModel.STAY_AWAKE_MODES[it]) }
                                         )
                                     },
                                     {

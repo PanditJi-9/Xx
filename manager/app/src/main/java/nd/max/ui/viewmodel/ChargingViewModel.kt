@@ -513,7 +513,7 @@ class ChargingViewModel : ViewModel() {
                 .out.joinToString("").trim()
                 .takeIf { it.isNotEmpty() && it != "null" }
 
-    fun setLowPowerTriggerLevel(level: Int) {
+    fun applyLowPowerTriggerLevel(level: Int) {
         val clamped = level.coerceIn(0, 75)
         val previous = lowPowerTriggerLevel
         lowPowerTriggerLevel = clamped
