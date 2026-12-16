@@ -4723,4 +4723,18 @@
     <string name="max_audio_modules_title">More tools</string>
     <string name="max_audio_modules_note">Rare controls: device effect modules, headphone correction, and advanced engine settings. The screen works without them.</string>
     <string name="max_audio_modules_unreadable">Not reported by this device</string>
+
+    <!-- «الأهمّ أوّلًا»: عناوين الطيّات المشتركة ووصف ما بداخل كل طيّة. -->
+    <string name="max_more_tools_title">More tools</string>
+    <string name="max_more_details_title">More details</string>
+    <string name="control_more_tools_note">Device tools, diagnostics, backup and editing. The control page works without them.</string>
+    <string name="settings_more_tools_note">Advanced mode, navigation, device capabilities, diagnostics and reset. Settings works without them.</string>
+    <string name="settings_diagnostics_section">Diagnostics and maintenance</string>
+    <string name="settings_reset_section">Reset and data</string>
+    <string name="cpu_more_tools_note">Extra readings, manual per-core control and affinity groups.</string>
+    <string name="charging_more_details_note">Battery identity: status, health verdict, design capacity and full capacity.</string>
+    <string name="display_more_tools_note">Animation scale, color inversion, window blur, sunlight mode and panel color tuning.</string>
+    <string name="zram_more_tools_note">Codec choice, swappiness, instant maintenance and kernel facts.</string>
+    <string name="thermal_more_details_note">Per-zone trip points, cooling devices and the full table of thermal zones.</string>
+    <string name="network_more_details_note">Traffic totals and peaks since boot.</string>
 </resources>

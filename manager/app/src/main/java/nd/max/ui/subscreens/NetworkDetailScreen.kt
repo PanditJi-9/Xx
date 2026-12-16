@@ -261,53 +261,60 @@ fun NetworkDetailScreen(navController: NavHostController) {
             }
         }
 
-        item(key = "network_totals") {
+        // **«الأهمّ أوّلًا»:** الحركة الآن، وجودة الوصلة، والمخطط الزمنيّ هي ما يُقرأ في ثانية؛
+        // والإجماليات والذُّرى منذ الإقلاع تفاصيل تُطلب، فتجتمع في طيّة واحدة مغلقة في الذيل.
+        item(key = "network_more_details") {
             MaxSection(
-                title = stringResource(R.string.detail_traffic_totals),
-                description = stringResource(R.string.detail_android_counters)
+                title = stringResource(R.string.max_more_details_title),
+                description = stringResource(R.string.network_more_details_note),
+                collapsible = true,
+                initiallyExpanded = false,
             ) {
-                MaxGroup {
-                    MaxMetricLine(
-                        metric = MaxMetric(
-                            label = stringResource(R.string.detail_total_download),
-                            value = if (countersReadable) formatByteTotal(totalRx) else null,
-                            trust = if (countersReadable) MaxDataTrust.Live else MaxDataTrust.Unreadable,
-                            source = TRAFFIC_SOURCE
+                MaxSection(
+                    title = stringResource(R.string.detail_traffic_totals),
+                    description = stringResource(R.string.detail_android_counters)
+                ) {
+                    MaxGroup {
+                        MaxMetricLine(
+                            metric = MaxMetric(
+                                label = stringResource(R.string.detail_total_download),
+                                value = if (countersReadable) formatByteTotal(totalRx) else null,
+                                trust = if (countersReadable) MaxDataTrust.Live else MaxDataTrust.Unreadable,
+                                source = TRAFFIC_SOURCE
+                            )
                         )
-                    )
-                    MaxGroupDivider()
-                    MaxMetricLine(
-                        metric = MaxMetric(
-                            label = stringResource(R.string.detail_total_upload),
-                            value = if (countersReadable) formatByteTotal(totalTx) else null,
-                            trust = if (countersReadable) MaxDataTrust.Live else MaxDataTrust.Unreadable,
-                            source = TRAFFIC_SOURCE
+                        MaxGroupDivider()
+                        MaxMetricLine(
+                            metric = MaxMetric(
+                                label = stringResource(R.string.detail_total_upload),
+                                value = if (countersReadable) formatByteTotal(totalTx) else null,
+                                trust = if (countersReadable) MaxDataTrust.Live else MaxDataTrust.Unreadable,
+                                source = TRAFFIC_SOURCE
+                            )
                         )
-                    )
+                    }
                 }
-            }
-        }
 
-        item(key = "network_peaks") {
-            MaxSection(title = stringResource(R.string.detail_peaks)) {
-                MaxGroup {
-                    MaxMetricLine(
-                        metric = MaxMetric(
-                            label = stringResource(R.string.detail_peak_download),
-                            value = formatNetSpeed(peakDownloadKbps),
-                            trust = MaxDataTrust.Live,
-                            source = TRAFFIC_SOURCE
+                MaxSection(title = stringResource(R.string.detail_peaks)) {
+                    MaxGroup {
+                        MaxMetricLine(
+                            metric = MaxMetric(
+                                label = stringResource(R.string.detail_peak_download),
+                                value = formatNetSpeed(peakDownloadKbps),
+                                trust = MaxDataTrust.Live,
+                                source = TRAFFIC_SOURCE
+                            )
                         )
-                    )
-                    MaxGroupDivider()
-                    MaxMetricLine(
-                        metric = MaxMetric(
-                            label = stringResource(R.string.detail_peak_upload),
-                            value = formatNetSpeed(peakUploadKbps),
-                            trust = MaxDataTrust.Live,
-                            source = TRAFFIC_SOURCE
+                        MaxGroupDivider()
+                        MaxMetricLine(
+                            metric = MaxMetric(
+                                label = stringResource(R.string.detail_peak_upload),
+                                value = formatNetSpeed(peakUploadKbps),
+                                trust = MaxDataTrust.Live,
+                                source = TRAFFIC_SOURCE
+                            )
                         )
-                    )
+                    }
                 }
             }
         }

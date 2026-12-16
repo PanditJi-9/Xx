@@ -531,117 +531,121 @@ fun ThermalDetailScreen(navController: NavHostController) {
             }
         }
 
-        item(key = "thermal_trips") {
-            val readable = enabledZones.mapNotNull { zone ->
-                val zoneTrips = trips[zone.sysfsPath].orEmpty()
-                val start = ThermalModel.throttleStart(zoneTrips)
-                val shutdown = ThermalModel.shutdownPoint(zoneTrips)
-                if (start == null && shutdown == null) null else Triple(zone, start, shutdown)
-            }
+        // **«الأهمّ أوّلًا»:** التاريخ والملخّص (مع الجاري الآن) فوق؛ ونقاط التخفيف وأجهزة
+        // التبريد وجدول المناطق الكامل قراءة تشخيصيّة تُجمع في طيّة واحدة مغلقة في الذيل —
+        // تُفتح بلمسة، ووصفها يُعلن ما بداخلها قبل الفتح.
+        item(key = "thermal_more_details") {
             MaxSection(
-                title = stringResource(R.string.detail_thermal_trips),
-                description = stringResource(R.string.detail_thermal_trips_desc)
+                title = stringResource(R.string.max_more_details_title),
+                description = stringResource(R.string.thermal_more_details_note),
+                collapsible = true,
+                initiallyExpanded = false,
             ) {
-                MaxGroup {
-                    if (readable.isEmpty()) {
-                        MaxRow(
-                            title = stringResource(R.string.detail_thermal_trips_unknown),
-                            icon = Icons.Rounded.Info,
-                            iconTone = MaxTone.Neutral
-                        )
-                    } else {
-                        readable.forEachIndexed { index, (zone, start, shutdown) ->
-                            if (index > 0) MaxGroupDivider()
-                            val rawType = rawZoneTypes[zone.sysfsPath]
-                            val name = zoneDisplayName(zone, rawType)
-                            val identifier = zoneIdentifier(zone, rawType)
-                            val tripText = when {
-                                start != null && shutdown != null ->
-                                    stringResource(R.string.detail_thermal_trip_row, start, shutdown)
-                                start != null -> stringResource(R.string.detail_thermal_trip_start, start)
-                                else -> stringResource(R.string.detail_thermal_trip_shutdown, shutdown ?: 0)
-                            }
+                MaxSection(
+                    title = stringResource(R.string.detail_thermal_trips),
+                    description = stringResource(R.string.detail_thermal_trips_desc)
+                ) {
+                    val readable = enabledZones.mapNotNull { zone ->
+                        val zoneTrips = trips[zone.sysfsPath].orEmpty()
+                        val start = ThermalModel.throttleStart(zoneTrips)
+                        val shutdown = ThermalModel.shutdownPoint(zoneTrips)
+                        if (start == null && shutdown == null) null else Triple(zone, start, shutdown)
+                    }
+                    MaxGroup {
+                        if (readable.isEmpty()) {
                             MaxRow(
-                                title = name ?: identifier,
-                                // المعرّف الخامّ ثانويًّا لا محذوفًا: الدرجة تبقى أوّلًا، ويتبعها
-                                // المعرّف الذي يبحث عنه الخبير في sysfs. وحين لا اسم للمنطقة
-                                // يقول الوسم إن العنوان معرّف مُصنّع لا كلمة عربية مُختلقة (ADR-07).
-                                subtitle = if (name != null) {
-                                    stringResource(
-                                        R.string.detail_thermal_device_meta,
-                                        tripText,
-                                        "$LTR$identifier$LTR"
-                                    )
-                                } else {
-                                    stringResource(
-                                        R.string.detail_thermal_device_meta,
-                                        stringResource(R.string.detail_thermal_zone_raw_id),
-                                        tripText
-                                    )
-                                },
-                                trailing = {
-                                    MaxValueWithUnit(
-                                        value = zone.temperatureC.toString(),
-                                        unit = "°C",
-                                        style = MonoValueStyleSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unitColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                title = stringResource(R.string.detail_thermal_trips_unknown),
+                                icon = Icons.Rounded.Info,
+                                iconTone = MaxTone.Neutral
+                            )
+                        } else {
+                            readable.forEachIndexed { index, (zone, start, shutdown) ->
+                                if (index > 0) MaxGroupDivider()
+                                val rawType = rawZoneTypes[zone.sysfsPath]
+                                val name = zoneDisplayName(zone, rawType)
+                                val identifier = zoneIdentifier(zone, rawType)
+                                val tripText = when {
+                                    start != null && shutdown != null ->
+                                        stringResource(R.string.detail_thermal_trip_row, start, shutdown)
+                                    start != null -> stringResource(R.string.detail_thermal_trip_start, start)
+                                    else -> stringResource(R.string.detail_thermal_trip_shutdown, shutdown ?: 0)
                                 }
-                            )
+                                MaxRow(
+                                    title = name ?: identifier,
+                                    // المعرّف الخامّ ثانويًّا لا محذوفًا: الدرجة تبقى أوّلًا، ويتبعها
+                                    // المعرّف الذي يبحث عنه الخبير في sysfs. وحين لا اسم للمنطقة
+                                    // يقول الوسم إن العنوان معرّف مُصنّع لا كلمة عربية مُختلقة (ADR-07).
+                                    subtitle = if (name != null) {
+                                        stringResource(
+                                            R.string.detail_thermal_device_meta,
+                                            tripText,
+                                            "$LTR$identifier$LTR"
+                                        )
+                                    } else {
+                                        stringResource(
+                                            R.string.detail_thermal_device_meta,
+                                            stringResource(R.string.detail_thermal_zone_raw_id),
+                                            tripText
+                                        )
+                                    },
+                                    trailing = {
+                                        MaxValueWithUnit(
+                                            value = zone.temperatureC.toString(),
+                                            unit = "°C",
+                                            style = MonoValueStyleSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unitColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        if (cooling.isNotEmpty()) {
-            item(key = "thermal_cooling") {
-                MaxSection(
-                    title = stringResource(R.string.detail_thermal_cooling),
-                    description = stringResource(R.string.detail_thermal_cooling_desc)
-                ) {
-                    MaxGroup {
-                        cooling.forEachIndexed { index, device ->
-                            if (index > 0) MaxGroupDivider()
-                            CoolingBlock(device)
+                if (cooling.isNotEmpty()) {
+                    MaxSection(
+                        title = stringResource(R.string.detail_thermal_cooling),
+                        description = stringResource(R.string.detail_thermal_cooling_desc)
+                    ) {
+                        MaxGroup {
+                            cooling.forEachIndexed { index, device ->
+                                if (index > 0) MaxGroupDivider()
+                                CoolingBlock(device)
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        /*
-         * وكل ما أعلنته النواة يُعرض — لا ما نجحنا في قراءته وحده. منطقة بلا قراءة حيّة تظهر
-         * بقيمتها الغائبة (`—`) لا يُختلق لها رقم ولا تُخفى: إخفاؤها هو ما صنع الجملة الكاذبة.
-         */
-        val grouped = zones.groupBy { it.category }
-        grouped.toList().sortedBy { it.first }.forEach { (category, zoneList) ->
-            item(key = "thermal_zone_group_$category") {
-                MaxSection(
-                    title = zoneCategoryLabel(category),
-                    description = stringResource(R.string.detail_thermal_zones_desc, zoneList.size)
-                ) {
-                    MaxGroup {
-                        zoneList.forEachIndexed { index, zone ->
-                            if (index > 0) MaxGroupDivider()
-                            ZoneBlock(
-                                zone = zone,
-                                rawType = rawZoneTypes[zone.sysfsPath],
-                                trips = trips[zone.sysfsPath].orEmpty()
-                            )
+                /*
+                 * وكل ما أعلنته النواة يُعرض — لا ما نجحنا في قراءته وحده. منطقة بلا قراءة حيّة تظهر
+                 * بقيمتها الغائبة (`—`) لا يُختلق لها رقم ولا تُخفى: إخفاؤها هو ما صنع الجملة الكاذبة.
+                 */
+                val grouped = zones.groupBy { it.category }
+                grouped.toList().sortedBy { it.first }.forEach { (category, zoneList) ->
+                    MaxSection(
+                        title = zoneCategoryLabel(category),
+                        description = stringResource(R.string.detail_thermal_zones_desc, zoneList.size)
+                    ) {
+                        MaxGroup {
+                            zoneList.forEachIndexed { index, zone ->
+                                if (index > 0) MaxGroupDivider()
+                                ZoneBlock(
+                                    zone = zone,
+                                    rawType = rawZoneTypes[zone.sysfsPath],
+                                    trips = trips[zone.sysfsPath].orEmpty()
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        if (cooling.isEmpty() && zones.isNotEmpty()) {
-            item(key = "thermal_cooling_absent") {
-                MaxRow(
-                    title = stringResource(R.string.detail_thermal_cooling_absent),
-                    icon = Icons.Rounded.Info
-                )
+                if (cooling.isEmpty() && zones.isNotEmpty()) {
+                    MaxRow(
+                        title = stringResource(R.string.detail_thermal_cooling_absent),
+                        icon = Icons.Rounded.Info
+                    )
+                }
             }
         }
     }

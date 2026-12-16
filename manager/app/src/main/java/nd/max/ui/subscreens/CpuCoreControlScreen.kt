@@ -223,21 +223,6 @@ fun CpuCoreControlScreen(
             }
 
             item {
-                CpuCoresSection(
-                    clusters = viewModel.clusters,
-                    coreRows = viewModel.coreRows,
-                    clusterMaxFreqMhz = viewModel.clusterMaxFreqMhz
-                )
-            }
-
-            item {
-                CpuStateShareSection(
-                    clusters = viewModel.clusters,
-                    shares = viewModel.cpuStateShares,
-                )
-            }
-
-            item {
                 MaxSection(title = stringResource(R.string.cpu_core_quick_title)) {
                     // خيارات متبادلة في مجموعة واحدة بصفّ الاختيار المشترك (`MaxChoiceRow`)، كما في
                     // اختيار المحرّك والوضع في بقية الشاشات. البلاطات الثلاث كانت تقصّ الوصف
@@ -258,28 +243,67 @@ fun CpuCoreControlScreen(
                 }
             }
 
-            item {
-                CpuManualControlCard(
-                    enabled = viewModel.manualControlEnabled,
-                    onEnabledChange = viewModel::setManualControlEnabled
-                )
-            }
+            // **«الأهمّ أوّلًا»:** الأنوية والتقاسم اليدوي ومجموعات الارتباط قراءاتٌ وتحكّمٌ
+            // ثانويّ لا يحتاجها من جاء يضبط التردّد أو يختار إعدادًا جاهزًا، فتُجمع في طيّة
+            // واحدة مغلقة في ذيل الشاشة — لا تُحذف ولا تُخفى عن قارئ الوصف، وتفتح بلمسة.
+            item(key = "cpu_more_tools") {
+                MaxSection(
+                    title = stringResource(R.string.max_more_tools_title),
+                    description = stringResource(R.string.cpu_more_tools_note),
+                    collapsible = true,
+                    initiallyExpanded = false,
+                ) {
+                    CpuCoresSection(
+                        clusters = viewModel.clusters,
+                        coreRows = viewModel.coreRows,
+                        clusterMaxFreqMhz = viewModel.clusterMaxFreqMhz
+                    )
 
-            viewModel.clusters.forEach { cluster ->
-                val rows = viewModel.coreRows
-                    .filter { it.cluster.policyPath == cluster.policyPath }
+                    CpuStateShareSection(
+                        clusters = viewModel.clusters,
+                        shares = viewModel.cpuStateShares,
+                    )
 
-                item {
-                    MaxSection(title = clusterDisplayName(cluster)) {
-                        ClusterCoreSummary(cluster = cluster, rows = rows)
-                        ScreenAccentProvider(clusterAccent(cluster)) {
+                    CpuManualControlCard(
+                        enabled = viewModel.manualControlEnabled,
+                        onEnabledChange = viewModel::setManualControlEnabled
+                    )
+
+                    viewModel.clusters.forEach { cluster ->
+                        val rows = viewModel.coreRows
+                            .filter { it.cluster.policyPath == cluster.policyPath }
+                        MaxSection(title = clusterDisplayName(cluster)) {
+                            ClusterCoreSummary(cluster = cluster, rows = rows)
+                            ScreenAccentProvider(clusterAccent(cluster)) {
+                                ExpressiveList(
+                                    content = rows.map { row ->
+                                        {
+                                            CoreRowItem(
+                                                row = row,
+                                                enabled = viewModel.manualControlEnabled && !row.isMaster,
+                                                onToggle = { viewModel.setCoreOnline(row.cpu, it) }
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    if (viewModel.cpusetGroups.isNotEmpty()) {
+                        MaxSection(title = stringResource(R.string.cpu_affinity_title)) {
+                            Text(
+                                text = stringResource(R.string.cpu_affinity_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
                             ExpressiveList(
-                                content = rows.map { row ->
+                                content = viewModel.cpusetGroups.map { group ->
                                     {
-                                        CoreRowItem(
-                                            row = row,
-                                            enabled = viewModel.manualControlEnabled && !row.isMaster,
-                                            onToggle = { viewModel.setCoreOnline(row.cpu, it) }
+                                        CpusetGroupRow(
+                                            group = group,
+                                            totalCores = viewModel.totalCores,
+                                            onApply = { cores -> viewModel.setCpusetGroupCores(group, cores) }
                                         )
                                     }
                                 }
@@ -288,30 +312,6 @@ fun CpuCoreControlScreen(
                     }
                 }
             }
-
-            if (viewModel.cpusetGroups.isNotEmpty()) {
-                item {
-                    MaxSection(title = stringResource(R.string.cpu_affinity_title)) {
-                        Text(
-                            text = stringResource(R.string.cpu_affinity_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                        ExpressiveList(
-                            content = viewModel.cpusetGroups.map { group ->
-                                {
-                                    CpusetGroupRow(
-                                        group = group,
-                                        totalCores = viewModel.totalCores,
-                                        onApply = { cores -> viewModel.setCpusetGroupCores(group, cores) }
-                                    )
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
         }
     }
 }

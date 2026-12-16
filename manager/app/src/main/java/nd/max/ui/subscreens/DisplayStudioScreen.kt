@@ -156,21 +156,10 @@ fun DisplayStudioScreen(
 
                     item { TweaksSectionTitle(stringResource(R.string.display_system_settings_title)) }
                     item {
-                        val animIndex = DisplayStudioViewModel.ANIMATION_SCALE_PRESETS.indexOfFirst { it == viewModel.animationScale }.coerceAtLeast(0)
                         val fontIndex = DisplayStudioViewModel.FONT_SCALE_PRESETS.indexOfFirst { it == viewModel.fontScale }.coerceAtLeast(0)
                         val timeoutIndex = DisplayStudioViewModel.SCREEN_TIMEOUT_PRESETS.indexOfFirst { it == viewModel.screenTimeoutSeconds }.coerceAtLeast(0)
                         ExpressiveList(
                             content = listOf(
-                                {
-                                    ExpressiveDropdownItem(
-                                        icon = Icons.Rounded.Animation,
-                                        title = stringResource(R.string.display_animation_scale_title),
-                                        items = DisplayStudioViewModel.ANIMATION_SCALE_PRESETS.map(::formatAnimationScale),
-                                        selectedIndex = animIndex,
-                                        enabled = !viewModel.animationScaleBusy,
-                                        onItemSelected = { viewModel.updateAnimationScale(DisplayStudioViewModel.ANIMATION_SCALE_PRESETS[it]) }
-                                    )
-                                },
                                 {
                                     ExpressiveDropdownItem(
                                         icon = Icons.Rounded.FormatSize,
@@ -226,65 +215,12 @@ fun DisplayStudioScreen(
                                         selectedIndex = (viewModel.nightEndMinute / 60).coerceIn(0, HOUR_LABELS.lastIndex),
                                         onItemSelected = { viewModel.setNightEndMinute(context, it * 60) }
                                     )
-                                },
-                                {
-                                    ExpressiveSwitchItem(
-                                        icon = Icons.Rounded.InvertColors,
-                                        title = stringResource(R.string.display_color_inversion_title),
-                                        summary = stringResource(R.string.display_color_inversion_desc),
-                                        checked = viewModel.colorInversionEnabled,
-                                        onCheckedChange = viewModel::setColorInversion
-                                    )
-                                },
-                                {
-                                    ExpressiveSwitchItem(
-                                        icon = Icons.Rounded.BlurOn,
-                                        title = stringResource(R.string.display_blur_title),
-                                        summary = stringResource(R.string.display_blur_desc),
-                                        checked = viewModel.windowBlurDisabled,
-                                        onCheckedChange = viewModel::applyWindowBlurDisabled
-                                    )
                                 }
                             )
                         )
-                        if (viewModel.animationScaleFailed) {
-                            Text(
-                                text = stringResource(R.string.display_animation_scale_failed),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(horizontal = nd.max.ui.design.MaxSpace.md)
-                            )
-                        }
                     }
 
                     item { TweaksSectionTitle(stringResource(R.string.display_controls_title)) }
-                    if (viewModel.sunlightNode != null) {
-                        item {
-                            MaxSection(title = stringResource(R.string.sunlight_mode)) {
-                                MaxGroup {
-                                    MaxSwitchRow(
-                                        title = stringResource(R.string.sunlight_mode),
-                                        subtitle = stringResource(R.string.panel_sunlight_desc),
-                                        checked = viewModel.sunlightEnabled == true,
-                                        enabled = !viewModel.sunlightBusy && viewModel.sunlightEnabled != null,
-                                        lockedReason = if (viewModel.sunlightEnabled == null) stringResource(R.string.status_unknown) else null,
-                                        onCheckedChange = { enabled ->
-                                            if (enabled) {
-                                                sunlightRequest[0] = true
-                                                sunlightGate()
-                                            } else {
-                                                viewModel.setSunlight(false)
-                                            }
-                                        },
-                                    )
-                                }
-                                viewModel.sunlightOutcome?.let { outcome ->
-                                    Text(stringResource(if (outcome == WriteVerification.Outcome.MATCHED) R.string.node_tuning_applied else R.string.node_tuning_unverified))
-                                }
-                            }
-                        }
-                    }
-                    item { PanelColorTuningSection() }
                     item {
                         ExpressiveList(
                             content = listOf(
@@ -308,6 +244,85 @@ fun DisplayStudioScreen(
                                 }
                             )
                         )
+                    }
+
+                    // **«الأهمّ أوّلًا»:** مقياس الحركة وعكس الألوان وضبابية النوافذ ووضع أشعة الشمس
+                    // وضبط ألوان اللوحة إعدادات نادرة/متقدّمة؛ تجتمع في طيّة واحدة مغلقة في الذيل،
+                    // ووصفها يخبر بما بداخلها قبل الفتح — لا تُحذف قدرة ولا يُخفى خيار.
+                    item(key = "display_more_tools") {
+                        MaxSection(
+                            title = stringResource(R.string.max_more_tools_title),
+                            description = stringResource(R.string.display_more_tools_note),
+                            collapsible = true,
+                            initiallyExpanded = false,
+                        ) {
+                            val animIndex = DisplayStudioViewModel.ANIMATION_SCALE_PRESETS.indexOfFirst { it == viewModel.animationScale }.coerceAtLeast(0)
+                            ExpressiveList(
+                                content = listOf(
+                                    {
+                                        ExpressiveDropdownItem(
+                                            icon = Icons.Rounded.Animation,
+                                            title = stringResource(R.string.display_animation_scale_title),
+                                            items = DisplayStudioViewModel.ANIMATION_SCALE_PRESETS.map(::formatAnimationScale),
+                                            selectedIndex = animIndex,
+                                            enabled = !viewModel.animationScaleBusy,
+                                            onItemSelected = { viewModel.updateAnimationScale(DisplayStudioViewModel.ANIMATION_SCALE_PRESETS[it]) }
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.InvertColors,
+                                            title = stringResource(R.string.display_color_inversion_title),
+                                            summary = stringResource(R.string.display_color_inversion_desc),
+                                            checked = viewModel.colorInversionEnabled,
+                                            onCheckedChange = viewModel::setColorInversion
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.BlurOn,
+                                            title = stringResource(R.string.display_blur_title),
+                                            summary = stringResource(R.string.display_blur_desc),
+                                            checked = viewModel.windowBlurDisabled,
+                                            onCheckedChange = viewModel::applyWindowBlurDisabled
+                                        )
+                                    }
+                                )
+                            )
+                            if (viewModel.animationScaleFailed) {
+                                Text(
+                                    text = stringResource(R.string.display_animation_scale_failed),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(horizontal = nd.max.ui.design.MaxSpace.md)
+                                )
+                            }
+                            if (viewModel.sunlightNode != null) {
+                                MaxSection(title = stringResource(R.string.sunlight_mode)) {
+                                    MaxGroup {
+                                        MaxSwitchRow(
+                                            title = stringResource(R.string.sunlight_mode),
+                                            subtitle = stringResource(R.string.panel_sunlight_desc),
+                                            checked = viewModel.sunlightEnabled == true,
+                                            enabled = !viewModel.sunlightBusy && viewModel.sunlightEnabled != null,
+                                            lockedReason = if (viewModel.sunlightEnabled == null) stringResource(R.string.status_unknown) else null,
+                                            onCheckedChange = { enabled ->
+                                                if (enabled) {
+                                                    sunlightRequest[0] = true
+                                                    sunlightGate()
+                                                } else {
+                                                    viewModel.setSunlight(false)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    viewModel.sunlightOutcome?.let { outcome ->
+                                        Text(stringResource(if (outcome == WriteVerification.Outcome.MATCHED) R.string.node_tuning_applied else R.string.node_tuning_unverified))
+                                    }
+                                }
+                            }
+                            PanelColorTuningSection()
+                        }
                     }
                 }
             }

@@ -4669,4 +4669,18 @@
     <string name="max_audio_modules_title">أدوات أخرى</string>
     <string name="max_audio_modules_note">عناصر نادرة: وحدات المؤثّرات التي يعلنها الجهاز، تصحيح السمّاعات، وإعدادات المحرّك المتقدّمة. الشاشة تعمل من دونها.</string>
     <string name="max_audio_modules_unreadable">لا يُعلنه هذا الجهاز</string>
+
+    <!-- «الأهمّ أوّلًا»: عناوين الطيّات المشتركة ووصف ما بداخل كل طيّة. -->
+    <string name="max_more_tools_title">أدوات أخرى</string>
+    <string name="max_more_details_title">تفاصيل أخرى</string>
+    <string name="control_more_tools_note">أدوات الجهاز والتشخيص والنسخ والتعديل. صفحة التحكم تعمل من دونها.</string>
+    <string name="settings_more_tools_note">الوضع المتقدّم والتنقّل وقدرات الجهاز والتشخيص وإعادة الضبط. الإعدادات تعمل من دونها.</string>
+    <string name="settings_diagnostics_section">التشخيص والصيانة</string>
+    <string name="settings_reset_section">إعادة الضبط والبيانات</string>
+    <string name="cpu_more_tools_note">قراءات إضافية والتحكّم اليدوي بالأنوية ومجموعات ارتباط المهام.</string>
+    <string name="charging_more_details_note">هوية البطارية: حالتها وحكم صحّتها وسعتها الأصلية والكاملة.</string>
+    <string name="display_more_tools_note">مقياس الحركة وعكس الألوان وضبابية النوافذ ووضع أشعة الشمس وضبط ألوان اللوحة.</string>
+    <string name="zram_more_tools_note">اختيار الخوارزمية ومقايض الذاكرة وصيانة فورية وقراءات النواة.</string>
+    <string name="thermal_more_details_note">نقاط الخنق لكل منطقة وأجهزة التبريد وجدول المناطق الحرارية الكامل.</string>
+    <string name="network_more_details_note">إجماليات حركة الشبكة وذُراها منذ الإقلاع.</string>
 </resources>

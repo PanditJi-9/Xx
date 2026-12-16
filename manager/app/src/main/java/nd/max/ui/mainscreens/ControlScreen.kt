@@ -188,16 +188,22 @@ fun ControlScreen(navController: NavHostController) {
             }
         }
 
-        // **ولا مرساة جولة هنا:** هذه آخر مجموعة في الصفحة (تحت الطيّة)، والجولة لا تمرّر غير
-        // الرئيسية — فمرساةٌ لا تُرى تعني خطوةً بلا عنصر مُضاء. خطوات التبويبات في أعلى صفحتها.
-        toolGroups.forEach { group ->
-            item(key = group.key) {
-                ControlBand(
-                    titleRes = group.titleRes,
-                    entries = group.entries,
-                    expanded = expandedLayout,
-                    onOpen = actions::navigateTo,
-                )
+        // **«الأهمّ أوّلًا»:** المحاور العشرة فوق كما هي؛ وكل الأدوات (حيّة · متقدّمة · نظام ·
+        // مظهر) تجتمع في طيّة واحدة مغلقة في الذيل، فلا تزاحم الدخول اليوميّ ولا تُحذف.
+        // **ولا مرساة جولة هنا:** المرساة على المجال الأوّل فوق، والطيّة لا تُفتح من نفسها —
+        // فمرساةٌ داخل طيّة مغلقة تعني خطوةً بلا عنصر مُضاء.
+        item(key = "control_tools_fold") {
+            MaxSection(
+                title = stringResource(R.string.max_more_tools_title),
+                description = stringResource(R.string.control_more_tools_note),
+                collapsible = true,
+                initiallyExpanded = false,
+            ) {
+                toolGroups.forEach { group ->
+                    MaxSection(title = stringResource(group.titleRes)) {
+                        ControlEntryGroup(group.entries, actions::navigateTo)
+                    }
+                }
             }
         }
 

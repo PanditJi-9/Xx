@@ -215,45 +215,6 @@ fun ChargingScreen(
                 }
             }
 
-            // ── هوية البطارية: ما نقلته شاشة البطارية المنفصلة ──────────────
-            item(key = "battery_identity") {
-                MaxSection(title = stringResource(R.string.detail_battery_identity)) {
-                    MaxGroup {
-                        MaxRow(
-                            title = stringResource(R.string.detail_status),
-                            subtitle = stringResource(R.string.detail_battery_identity_subtitle),
-                            trailing = {
-                                Text(
-                                    text = stringResource(viewModel.batteryStatus.labelRes),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        )
-                        MaxGroupDivider()
-                        ChargingFactRow(
-                            label = stringResource(R.string.charging_health),
-                            // الرأي نفسه، لا رقمنا المشتق: يُذكر بطول مسافة من النسبة
-                            // أعلاه حتى لا يُنسب أحدهما للآخر.
-                            value = stringResource(viewModel.healthVerdict.labelRes)
-                        )
-                        MaxGroupDivider()
-                        ChargingFactRow(
-                            label = stringResource(R.string.detail_design_capacity),
-                            value = viewModel.designCapacityMah?.let { "$LTR_MARK$it mAh$LTR_MARK" }
-                                ?: stringResource(R.string.home_sensor_unavailable)
-                        )
-                        MaxGroupDivider()
-                        ChargingFactRow(
-                            label = stringResource(R.string.charging_full_capacity),
-                            value = viewModel.fullCapacityMah?.let { "$LTR_MARK$it mAh$LTR_MARK" }
-                                ?: stringResource(R.string.home_sensor_unavailable)
-                        )
-                    }
-                }
-            }
-
             item(key = "charging_controls") {
                 MaxSection(title = stringResource(R.string.charging_controls_title)) {
                     MaxGroup {
@@ -331,6 +292,55 @@ fun ChargingScreen(
                             lines = listOf(stringResource(R.string.charging_fast_unavailable)),
                             tone = MaxTone.Caution
                         )
+                    }
+                }
+            }
+
+            // ── هوية البطارية: ما نقلته شاشة البطارية المنفصلة ──────────────
+            // **«الأهمّ أوّلًا»:** الحالة الحيّة والتحكّم فيما يُشحن فوق؛ أما هوية البطارية
+            // (الحالة، وحكم الصحّة، والسعتان) فقراءة تعريفية نادرة تُطلب، فتجتمع في طيّة
+            // واحدة مغلقة في الذيل. وزرّ معلومات الجهاز بقي في بطاقة الحالة الحيّة فوق.
+            item(key = "charging_more_details") {
+                MaxSection(
+                    title = stringResource(R.string.max_more_details_title),
+                    description = stringResource(R.string.charging_more_details_note),
+                    collapsible = true,
+                    initiallyExpanded = false,
+                ) {
+                    MaxSection(title = stringResource(R.string.detail_battery_identity)) {
+                        MaxGroup {
+                            MaxRow(
+                                title = stringResource(R.string.detail_status),
+                                subtitle = stringResource(R.string.detail_battery_identity_subtitle),
+                                trailing = {
+                                    Text(
+                                        text = stringResource(viewModel.batteryStatus.labelRes),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            )
+                            MaxGroupDivider()
+                            ChargingFactRow(
+                                label = stringResource(R.string.charging_health),
+                                // الرأي نفسه، لا رقمنا المشتق: يُذكر بطول مسافة من النسبة
+                                // أعلاه حتى لا يُنسب أحدهما للآخر.
+                                value = stringResource(viewModel.healthVerdict.labelRes)
+                            )
+                            MaxGroupDivider()
+                            ChargingFactRow(
+                                label = stringResource(R.string.detail_design_capacity),
+                                value = viewModel.designCapacityMah?.let { "$LTR_MARK$it mAh$LTR_MARK" }
+                                    ?: stringResource(R.string.home_sensor_unavailable)
+                            )
+                            MaxGroupDivider()
+                            ChargingFactRow(
+                                label = stringResource(R.string.charging_full_capacity),
+                                value = viewModel.fullCapacityMah?.let { "$LTR_MARK$it mAh$LTR_MARK" }
+                                    ?: stringResource(R.string.home_sensor_unavailable)
+                            )
+                        }
                     }
                 }
             }

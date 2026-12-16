@@ -17,8 +17,6 @@ package nd.max.ui.subscreens
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -130,9 +128,6 @@ fun ZramManagerScreen(
     var confirmDisable by remember { mutableStateOf(false) }
     var confirmCompact by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
-
-    // Kernel facts are secondary diagnosis, so they stay folded until asked for.
-    var showKernelFacts by remember { mutableStateOf(false) }
 
     // **ودفتر الذاكرة (تكملة ٢٦٣)** يشارك الكشف مع «Kernel Facts»، لكنه لا يظهر إلا بالوضع
     // المتقدّم — أمر المالك: «وتظهر memory من شاشة Kernel Facts و devic info عند الضغط على
@@ -408,171 +403,166 @@ fun ZramManagerScreen(
             )
         }
 
-        // ---- Codec ------------------------------------------------------------
-        MaxSection(title = stringResource(R.string.zram_algo_title)) {
-            val algorithms = viewModel.availableCompAlgorithms
-            MaxGroup {
-                if (algorithms.isEmpty()) {
-                    // The kernel did not publish a codec list. Show what is in use
-                    // instead of an empty section that looks broken.
-                    ZramFactRow(
-                        label = stringResource(R.string.max_zram_metric_algo),
-                        value = viewModel.compAlgorithm.ifBlank { MAX_VALUE_UNAVAILABLE },
-                        subtitle = stringResource(R.string.zram_algo_desc)
-                    )
-                } else {
-                    algorithms.forEachIndexed { index, algorithm ->
-                        if (index > 0) MaxGroupDivider()
-                        val description = algorithmDescription(algorithm)
-                        MaxChoiceRow(
-                            // The kernel token itself is the honest label here.
-                            title = algorithm,
-                            subtitle = description?.let { stringResource(it) },
-                            selected = algorithm.equals(viewModel.compAlgorithm, ignoreCase = true),
-                            enabled = canWrite,
-                            lockedReason = writeLockReason,
-                            onSelect = { viewModel.setCompAlgorithm(algorithm) }
+        // **«الأهمّ أوّلًا»:** الحجم والجاهزية فوق؛ واختيار الخوارزمية ومقايض الذاكرة
+        // والصيانة الفورية وقراءات النواة أدوات متقدّمة/تشخيصيّة تُجمع في طيّة واحدة
+        // مغلقة في الذيل، ووصفها يُعلن ما بداخلها قبل أن تُفتح — لا تُحذف قدرة.
+        MaxSection(
+            title = stringResource(R.string.max_more_tools_title),
+            description = stringResource(R.string.zram_more_tools_note),
+            collapsible = true,
+            initiallyExpanded = false,
+        ) {
+            // ---- Codec ------------------------------------------------------------
+            MaxSection(title = stringResource(R.string.zram_algo_title)) {
+                val algorithms = viewModel.availableCompAlgorithms
+                MaxGroup {
+                    if (algorithms.isEmpty()) {
+                        // The kernel did not publish a codec list. Show what is in use
+                        // instead of an empty section that looks broken.
+                        ZramFactRow(
+                            label = stringResource(R.string.max_zram_metric_algo),
+                            value = viewModel.compAlgorithm.ifBlank { MAX_VALUE_UNAVAILABLE },
+                            subtitle = stringResource(R.string.zram_algo_desc)
                         )
+                    } else {
+                        algorithms.forEachIndexed { index, algorithm ->
+                            if (index > 0) MaxGroupDivider()
+                            val description = algorithmDescription(algorithm)
+                            MaxChoiceRow(
+                                // The kernel token itself is the honest label here.
+                                title = algorithm,
+                                subtitle = description?.let { stringResource(it) },
+                                selected = algorithm.equals(viewModel.compAlgorithm, ignoreCase = true),
+                                enabled = canWrite,
+                                lockedReason = writeLockReason,
+                                onSelect = { viewModel.setCompAlgorithm(algorithm) }
+                            )
+                        }
                     }
                 }
-            }
-            MaxBullets(
-                lines = listOf(stringResource(R.string.max_zram_section_codec_desc)),
-                tone = MaxTone.Caution
-            )
-        }
-
-        // ---- Memory pressure ---------------------------------------------------
-        MaxSection(title = stringResource(R.string.zram_tuning_title)) {
-            MaxGroup {
-                MaxSliderRow(
-                    title = stringResource(R.string.zram_swappiness),
-                    subtitle = stringResource(R.string.zram_swappiness_desc),
-                    value = swappinessSlider,
-                    onValueChange = { swappinessSlider = it },
-                    valueRange = 0f..200f,
-                    valueText = if (viewModel.swappinessKnown) {
-                        swappinessSlider.roundToInt().toString()
-                    } else {
-                        MAX_VALUE_UNAVAILABLE
-                    },
-                    enabled = canWrite && viewModel.swappinessKnown,
-                    lockedReason = when {
-                        !viewModel.swappinessKnown -> rootReason
-                        else -> writeLockReason
-                    },
-                    onValueChangeFinished = {
-                        viewModel.applySwappiness(swappinessSlider.roundToInt())
-                    }
+                MaxBullets(
+                    lines = listOf(stringResource(R.string.max_zram_section_codec_desc)),
+                    tone = MaxTone.Caution
                 )
             }
-        }
 
-        // ---- Maintenance --------------------------------------------------------
-        MaxSection(title = stringResource(R.string.zram_instant_tools_title)) {
-            MaxGroup {
-                MaxRow(
-                    title = stringResource(R.string.zram_compact_button),
-                    subtitle = if (viewModel.kernelCompactionSupported) {
-                        stringResource(R.string.max_zram_compact_confirm_body)
-                    } else {
-                        stringResource(R.string.max_zram_compaction_unsupported)
-                    },
-                    icon = Icons.Rounded.CleaningServices,
-                    iconTone = MaxTone.Accent,
-                    enabled = canWrite && viewModel.kernelCompactionSupported,
-                    onClick = { confirmCompact = true }
-                )
-                MaxGroupDivider()
-                MaxRow(
-                    title = stringResource(R.string.zram_reset_button),
-                    subtitle = stringResource(R.string.max_zram_reset_confirm_body),
-                    icon = Icons.Rounded.RestartAlt,
-                    iconTone = MaxTone.Caution,
-                    enabled = canWrite,
-                    onClick = { confirmReset = true }
-                )
-            }
-            MaxBullets(
-                lines = listOf(stringResource(R.string.max_zram_section_maintenance_desc)),
-                tone = MaxTone.Caution
-            )
-        }
-
-        // ---- Kernel facts: secondary, folded until asked for --------------------
-        MaxGroup {
-            MaxRow(
-                title = stringResource(R.string.zram_hw_arch_title),
-                onClick = { showKernelFacts = !showKernelFacts },
-                trailing = {
-                    Icon(
-                        imageVector = if (showKernelFacts) {
-                            Icons.Rounded.ExpandLess
+            // ---- Memory pressure ---------------------------------------------------
+            MaxSection(title = stringResource(R.string.zram_tuning_title)) {
+                MaxGroup {
+                    MaxSliderRow(
+                        title = stringResource(R.string.zram_swappiness),
+                        subtitle = stringResource(R.string.zram_swappiness_desc),
+                        value = swappinessSlider,
+                        onValueChange = { swappinessSlider = it },
+                        valueRange = 0f..200f,
+                        valueText = if (viewModel.swappinessKnown) {
+                            swappinessSlider.roundToInt().toString()
                         } else {
-                            Icons.Rounded.ExpandMore
+                            MAX_VALUE_UNAVAILABLE
                         },
-                        contentDescription = null
+                        enabled = canWrite && viewModel.swappinessKnown,
+                        lockedReason = when {
+                            !viewModel.swappinessKnown -> rootReason
+                            else -> writeLockReason
+                        },
+                        onValueChangeFinished = {
+                            viewModel.applySwappiness(swappinessSlider.roundToInt())
+                        }
                     )
                 }
-            )
-            if (showKernelFacts) {
-                MaxGroupDivider()
-                ZramFactRow(
-                    label = stringResource(R.string.zram_hw_block_device),
-                    value = if (viewModel.blockDeviceNodeExists) supportedLabel else unsupportedLabel
-                )
-                MaxGroupDivider()
-                ZramFactRow(
-                    label = stringResource(R.string.zram_hw_swap_status),
-                    value = if (viewModel.totalSwapMb > 0) {
-                        stringResource(R.string.zram_hw_swap_active)
-                    } else {
-                        stringResource(R.string.zram_hw_swap_inactive)
-                    }
-                )
-                MaxGroupDivider()
-                ZramFactRow(
-                    label = stringResource(R.string.zram_hw_compaction),
-                    value = if (viewModel.kernelCompactionSupported) supportedLabel else unsupportedLabel
-                )
-                MaxGroupDivider()
-                MaxMetricLine(
-                    metric = MaxMetric(
-                        label = stringResource(R.string.max_zram_metric_priority),
-                        value = viewModel.swapPriority?.toString(),
-                        trust = if (viewModel.swapPriority == null) {
-                            MaxDataTrust.Unreadable
+            }
+
+            // ---- Maintenance --------------------------------------------------------
+            MaxSection(title = stringResource(R.string.zram_instant_tools_title)) {
+                MaxGroup {
+                    MaxRow(
+                        title = stringResource(R.string.zram_compact_button),
+                        subtitle = if (viewModel.kernelCompactionSupported) {
+                            stringResource(R.string.max_zram_compact_confirm_body)
                         } else {
-                            MaxDataTrust.Live
+                            stringResource(R.string.max_zram_compaction_unsupported)
                         },
-                        source = swapsSource
+                        icon = Icons.Rounded.CleaningServices,
+                        iconTone = MaxTone.Accent,
+                        enabled = canWrite && viewModel.kernelCompactionSupported,
+                        onClick = { confirmCompact = true }
                     )
-                )
-                MaxGroupDivider()
-                MaxMetricLine(
-                    metric = MaxMetric(
-                        label = stringResource(R.string.zram_hw_streams),
-                        value = viewModel.multiStreamCount?.toString(),
-                        trust = if (viewModel.multiStreamCount == null) {
-                            MaxDataTrust.Unreadable
-                        } else {
-                            MaxDataTrust.Snapshot
-                        },
-                        source = sysfsSource
-                    )
-                )
-                // ---- ودفتر الذاكرة (`AR-24`): صفوفٌ في المجموعة نفسها، بالوضع المتقدّم وحده.
-                // وبعرضٍ لا كتابة: القيم من مصدر واحد (`rememberMemoryLedgerFields`) الذي
-                // يقيس PSS الحالي بلا امتياز ويقارنه بآخر ما سُجّل، ولا يُضيف لقطة.
-                if (advanced) {
                     MaxGroupDivider()
                     MaxRow(
-                        title = stringResource(R.string.max_memory_ledger_title),
-                        subtitle = stringResource(R.string.max_memory_ledger_view_desc),
+                        title = stringResource(R.string.zram_reset_button),
+                        subtitle = stringResource(R.string.max_zram_reset_confirm_body),
+                        icon = Icons.Rounded.RestartAlt,
+                        iconTone = MaxTone.Caution,
+                        enabled = canWrite,
+                        onClick = { confirmReset = true }
                     )
-                    rememberMemoryLedgerFields().forEach { field ->
+                }
+                MaxBullets(
+                    lines = listOf(stringResource(R.string.max_zram_section_maintenance_desc)),
+                    tone = MaxTone.Caution
+                )
+            }
+
+            // ---- Kernel facts: secondary, inside the one "More tools" fold ---------
+            MaxSection(title = stringResource(R.string.zram_hw_arch_title)) {
+                MaxGroup {
+                    ZramFactRow(
+                        label = stringResource(R.string.zram_hw_block_device),
+                        value = if (viewModel.blockDeviceNodeExists) supportedLabel else unsupportedLabel
+                    )
+                    MaxGroupDivider()
+                    ZramFactRow(
+                        label = stringResource(R.string.zram_hw_swap_status),
+                        value = if (viewModel.totalSwapMb > 0) {
+                            stringResource(R.string.zram_hw_swap_active)
+                        } else {
+                            stringResource(R.string.zram_hw_swap_inactive)
+                        }
+                    )
+                    MaxGroupDivider()
+                    ZramFactRow(
+                        label = stringResource(R.string.zram_hw_compaction),
+                        value = if (viewModel.kernelCompactionSupported) supportedLabel else unsupportedLabel
+                    )
+                    MaxGroupDivider()
+                    MaxMetricLine(
+                        metric = MaxMetric(
+                            label = stringResource(R.string.max_zram_metric_priority),
+                            value = viewModel.swapPriority?.toString(),
+                            trust = if (viewModel.swapPriority == null) {
+                                MaxDataTrust.Unreadable
+                            } else {
+                                MaxDataTrust.Live
+                            },
+                            source = swapsSource
+                        )
+                    )
+                    MaxGroupDivider()
+                    MaxMetricLine(
+                        metric = MaxMetric(
+                            label = stringResource(R.string.zram_hw_streams),
+                            value = viewModel.multiStreamCount?.toString(),
+                            trust = if (viewModel.multiStreamCount == null) {
+                                MaxDataTrust.Unreadable
+                            } else {
+                                MaxDataTrust.Snapshot
+                            },
+                            source = sysfsSource
+                        )
+                    )
+                    // ---- ودفتر الذاكرة (`AR-24`): صفوفٌ في المجموعة نفسها، بالوضع المتقدّم وحده.
+                    // وبعرضٍ لا كتابة: القيم من مصدر واحد (`rememberMemoryLedgerFields`) الذي
+                    // يقيس PSS الحالي بلا امتياز ويقارنه بآخر ما سُجّل، ولا يُضيف لقطة.
+                    if (advanced) {
                         MaxGroupDivider()
-                        MaxRow(title = field.label, subtitle = field.value)
+                        MaxRow(
+                            title = stringResource(R.string.max_memory_ledger_title),
+                            subtitle = stringResource(R.string.max_memory_ledger_view_desc),
+                        )
+                        rememberMemoryLedgerFields().forEach { field ->
+                            MaxGroupDivider()
+                            MaxRow(title = field.label, subtitle = field.value)
+                        }
                     }
                 }
             }

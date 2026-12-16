@@ -44,6 +44,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import nd.max.ui.design.MaxConfirmDialog
+import nd.max.ui.design.MaxSection
 import nd.max.ui.design.MaxSpace
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -471,123 +472,6 @@ fun SettingsScreen(
                     )
                 }
 
-                // **مفتاح الكشف بأمر المالك (تكملة ٨٧):** من اختار Shizuku لا يرى الأدوات
-                // التي تحتاج جذرًا، فيظنّها غير موجودة. المفتاح هنا وفي شاشة البداية،
-                // ويقرأ ويكتب `AccessFilterStore` نفسه — لا تفضيل ثانٍ.
-                item {
-                    ExpressiveList(content = listOf({ AccessRevealSwitch() }))
-                }
-
-                item {
-                    if (uiState.isLoaded) {
-                        ExpressiveList(
-                            content = listOf(
-                                {
-                                    ExpressiveSwitchItem(
-                                        icon = Icons.Rounded.Tune,
-                                        title = stringResource(R.string.advanced_mode_title),
-                                        summary = stringResource(R.string.advanced_mode_desc),
-                                        checked = isAdvancedMode,
-                                        onCheckedChange = preferenceSettingsViewModel::setAdvancedMode
-                                    )
-                                },
-                                {
-                                    ExpressiveSwitchItem(
-                                        icon = Icons.AutoMirrored.Rounded.Chat,
-                                        title = stringResource(R.string.show_toast),
-                                        checked = uiState.stateToast,
-                                        onCheckedChange = settingsViewModel::setShowToast
-                                    )
-                                },
-                                {
-                                    ExpressiveSwitchItem(
-                                        icon = Icons.Rounded.NotificationsActive,
-                                        title = stringResource(R.string.show_notifications),
-                                        checked = uiState.profileNotifications,
-                                        onCheckedChange = settingsViewModel::setProfileNotifications
-                                    )
-                                },
-                                {
-                                    // أمر المالك: مفتاح «تعطيل التعديلات» صار **إعادة كل شيء إلى
-                                    // الوضع الافتراضي** — فعلًا يُقال ويُنفّذ، لا مفتاحًا يخفي آخر.
-                                    ExpressiveListItem(
-                                        onClick = { resetConfirm = true },
-                                        headlineContent = { Text(stringResource(R.string.settings_reset_title)) },
-                                        supportingContent = { Text(stringResource(R.string.settings_reset_desc)) },
-                                        leadingContent = {
-                                            LeadingIcon(
-                                                icon = Icons.Rounded.Restore,
-                                                contentDescription = null
-                                            )
-                                        }
-                                    )
-                                }
-                            )
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(180.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    }
-                }
-
-                // التمرير الأفقي إيماءة عرض لا تحكّم جهاز، فلا تُحبس خلف `isLoaded`:
-                // من تعذّرت قراءة ملفّه لا يزال يحتاج أن يوقف إيماءة تتعارض مع عناصره.
-                item { SettingsSectionTitle(stringResource(R.string.settings_navigation_section)) }
-                item {
-                    ExpressiveList(
-                        content = listOf(
-                            {
-                                ExpressiveSwitchItem(
-                                    icon = Icons.Rounded.SwapHoriz,
-                                    title = stringResource(R.string.swipe_navigation_title),
-                                    summary = stringResource(R.string.swipe_navigation_desc),
-                                    checked = isSwipeNavigationEnabled,
-                                    onCheckedChange = preferenceSettingsViewModel::setSwipeNavigationEnabled,
-                                )
-                            }
-                        )
-                    )
-                }
-
-                // ── قدرات الجهاز: إخفاء الميزات غير المتاحة (§٤-و) ──────────────────────
-                // كان هذا المفتاح داخل استوديو السمة، فنُقل إلى بطاقته هنا: هو قرارٌ عمّا يُعرض من
-                // القدرات، لا عن شكل الواجهة. المفتاح وملفّه لم يتغيّرا، فالبوّابة نفسها تقرؤه.
-                // وهو عرضٌ لا تحكّم جهاز، فلا يُحبس خلف `isLoaded` (كالتمرير بين الأقسام).
-                item { SettingsSectionTitle(stringResource(R.string.settings_device_section)) }
-                item {
-                    ExpressiveList(
-                        content = listOf(
-                            {
-                                ExpressiveSwitchItem(
-                                    icon = Icons.Rounded.VisibilityOff,
-                                    title = stringResource(R.string.str_hide_unavailable_features),
-                                    summary = stringResource(R.string.str_hide_unavailable_features_summary),
-                                    checked = hideUnavailable,
-                                    onCheckedChange = { next ->
-                                        hideUnavailable = next
-                                        persistFlag(
-                                            prefs = devicePrefs,
-                                            key = ThemeKeys.HIDE_UNAVAILABLE,
-                                            new = next,
-                                            default = false,
-                                            screen = "Settings",
-                                        )
-                                    },
-                                )
-                            }
-                        )
-                    )
-                }
-
                 // ── «حفظ خياراتك وتطبيقها بعد إعادة التشغيل» (§3 من الطلب) ──
                 //
                 // قسم مستقل بعد «الميزات» وقبل «الشاشة الرئيسية»: يخصّ **كل** ما سبقه من
@@ -608,102 +492,213 @@ fun SettingsScreen(
                 item { SettingsSectionTitle(stringResource(R.string.persist_section)) }
                 item { PersistRestoreItem() }
 
-                item {
-                    SettingsSectionTitle(stringResource(R.string.section_others))
-                }
-                item {
-                    if (uiState.isLoaded) {
+                // **«الأهمّ أوّلًا»:** ما يُفتح كل يوم بقي فوق (اللغة والسمة والحول والميزات
+                // والرئيسية والتطبيق التلقائي). أما الإعدادات المتقدّمة والتنقّل والقدرات
+                // والتشخيص وإعادة الضبط فتجتمع في طيّة واحدة مغلقة في الذيل، لا تُحذف ولا
+                // تُخفى عن قارئ الوصف — وتبقى مجموعاتها الصغيرة بعناوينها الداخلية أدلّة.
+                item(key = "settings_more_tools") {
+                    MaxSection(
+                        title = stringResource(R.string.max_more_tools_title),
+                        description = stringResource(R.string.settings_more_tools_note),
+                        collapsible = true,
+                        initiallyExpanded = false,
+                    ) {
+                        // **مفتاح الكشف بأمر المالك (تكملة ٨٧):** من اختار Shizuku لا يرى الأدوات
+                        // التي تحتاج جذرًا، فيظنّها غير موجودة. المفتاح هنا وفي شاشة البداية،
+                        // ويقرأ ويكتب `AccessFilterStore` نفسه — لا تفضيل ثانٍ.
+                        if (uiState.isLoaded) {
+                            ExpressiveList(
+                                title = stringResource(R.string.section_others),
+                                content = listOf(
+                                    { AccessRevealSwitch() },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.Tune,
+                                            title = stringResource(R.string.advanced_mode_title),
+                                            summary = stringResource(R.string.advanced_mode_desc),
+                                            checked = isAdvancedMode,
+                                            onCheckedChange = preferenceSettingsViewModel::setAdvancedMode
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.AutoMirrored.Rounded.Chat,
+                                            title = stringResource(R.string.show_toast),
+                                            checked = uiState.stateToast,
+                                            onCheckedChange = settingsViewModel::setShowToast
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.NotificationsActive,
+                                            title = stringResource(R.string.show_notifications),
+                                            checked = uiState.profileNotifications,
+                                            onCheckedChange = settingsViewModel::setProfileNotifications
+                                        )
+                                    }
+                                )
+                            )
+                        } else {
+                            ExpressiveList(
+                                title = stringResource(R.string.section_others),
+                                content = listOf({ AccessRevealSwitch() })
+                            )
+                        }
+
+                        // التمرير الأفقي إيماءة عرض لا تحكّم جهاز، فلا تُحبس خلف `isLoaded`:
+                        // من تعذّرت قراءة ملفّه لا يزال يحتاج أن يوقف إيماءة تتعارض مع عناصره.
                         ExpressiveList(
+                            title = stringResource(R.string.settings_navigation_section),
                             content = listOf(
-                                // مفتاح Max AI الرئيسي انتقل إلى شاشة Max AI
-                                // الموحدة (maxai) — مصدر حقيقة واحد للمفتاح.
-                                //
-                                // ومفتاح «إظهار أيقونة التطبيق» أُزيل مع مساره: الأيقونة تبقى
-                                // ظاهرة دائمًا. السبب عَمَليّ لا ذوقيّ: تطبيق الوحدة هو الطريق
-                                // الوحيد إلى مدير الروت بعد التفليش، ومدير إخفائه من الواجهة كان
-                                // يقطع الطريق على من أراد منحه الإذن — ثم يقول «تطبيقي لا يظهر».
-                                // طلبُ إذن الروت انتقل إلى السطح الموحّد (الجذر +
-                                // Shizuku) الذي يفتحه صفّ «الوصول والامتيازات» أعلاه:
-                                // كان هنا صفًّا مستقلًّا يقول الشيء نفسه في مكانين، وشرحه
-                                // (`root_grant_desc`) صار تحت زرّ الجذر هناك بنصّه.
-                                {
-                                    ExpressiveListItem(
-                                        onClick = {
-                                            nd.max.core.privilege.RootCommands.cmd(nd.max.core.daemon.DaemonCommands.restart(nd.max.MaxManagerPaths.serviceBin())).submit { result ->
-                                                if (result.isSuccess) {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(restartToastText)
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        headlineContent = { Text(stringResource(R.string.restart_service)) },
-                                        supportingContent = { Text(stringResource(R.string.restart_service_desc)) },
-                                        leadingContent = { LeadingIcon(icon = Icons.Rounded.RestartAlt) },
-                                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
-                                    )
-                                },
-                                {
-                                    ExpressiveListItem(
-                                        onClick = { showLogBottomSheet = true },
-                                        headlineContent = { Text(stringResource(R.string.save_log)) },
-                                        supportingContent = { Text(stringResource(R.string.save_log_desc)) },
-                                        leadingContent = { LeadingIcon(icon = Icons.Rounded.Save) },
-                                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
-                                    )
-                                },
                                 {
                                     ExpressiveSwitchItem(
-                                        icon = Icons.Rounded.BugReport,
-                                        title = stringResource(R.string.allow_verbose_log),
-                                        summary = stringResource(R.string.allow_verbose_log_desc),
-                                        checked = uiState.debugMode,
-                                        onCheckedChange = settingsViewModel::setDebugMode
-                                    )
-                                },
-                                {
-                                    ExpressiveSwitchItem(
-                                        icon = Icons.Rounded.History,
-                                        title = stringResource(R.string.detailed_activity_log),
-                                        summary = stringResource(R.string.detailed_activity_log_desc),
-                                        checked = uiState.detailedLog,
-                                        onCheckedChange = settingsViewModel::setDetailedLog
-                                    )
-                                },
-                                {
-                                    ExpressiveListItem(
-                                        onClick = {
-                                            uninstallDialog.showConfirm(
-                                                title = resources.getString(R.string.uninstall),
-                                                content = resources.getString(R.string.uninstall_confirm_content),
-                                                confirm = resources.getString(R.string.yes),
-                                                dismiss = resources.getString(R.string.no)
-                                            )
-                                        },
-                                        headlineContent = { Text(stringResource(R.string.uninstall), color = MaterialTheme.colorScheme.error) },
-                                        leadingContent = {
-                                            LeadingIcon(
-                                                icon = Icons.Rounded.Delete,
-                                                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                                                contentColor = MaterialTheme.colorScheme.error
-                                            )
-                                        },
-                                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+                                        icon = Icons.Rounded.SwapHoriz,
+                                        title = stringResource(R.string.swipe_navigation_title),
+                                        summary = stringResource(R.string.swipe_navigation_desc),
+                                        checked = isSwipeNavigationEnabled,
+                                        onCheckedChange = preferenceSettingsViewModel::setSwipeNavigationEnabled,
                                     )
                                 }
                             )
                         )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(180.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 3.dp
+
+                        // ── قدرات الجهاز: إخفاء الميزات غير المتاحة (§٤-و) ──────────────────────
+                        // كان هذا المفتاح داخل استوديو السمة، فنُقل إلى بطاقته هنا: هو قرارٌ عمّا يُعرض من
+                        // القدرات، لا عن شكل الواجهة. المفتاح وملفّه لم يتغيّرا، فالبوّابة نفسها تقرؤه.
+                        // وهو عرضٌ لا تحكّم جهاز، فلا يُحبس خلف `isLoaded` (كالتمرير بين الأقسام).
+                        ExpressiveList(
+                            title = stringResource(R.string.settings_device_section),
+                            content = listOf(
+                                {
+                                    ExpressiveSwitchItem(
+                                        icon = Icons.Rounded.VisibilityOff,
+                                        title = stringResource(R.string.str_hide_unavailable_features),
+                                        summary = stringResource(R.string.str_hide_unavailable_features_summary),
+                                        checked = hideUnavailable,
+                                        onCheckedChange = { next ->
+                                            hideUnavailable = next
+                                            persistFlag(
+                                                prefs = devicePrefs,
+                                                key = ThemeKeys.HIDE_UNAVAILABLE,
+                                                new = next,
+                                                default = false,
+                                                screen = "Settings",
+                                            )
+                                        },
+                                    )
+                                }
                             )
+                        )
+
+                        if (uiState.isLoaded) {
+                            // التشخيص والصيانة: إعادة تشغيل الخدمة، حفظ السجلّ، ومفتاحا السجلّ المفصّل.
+                            // (مفتاح Max AI الرئيسي انتقل إلى شاشة Max AI الموحّدة — مصدر حقيقة واحد؛
+                            // ومفتاح «إظهار أيقونة التطبيق» أُزيل مع مساره لأن الوحدة هي طريق الروت
+                            // الوحيد بعد التفليش، وطلب إذن الروت انتقل إلى السطح الموحّد أعلاه.)
+                            ExpressiveList(
+                                title = stringResource(R.string.settings_diagnostics_section),
+                                content = listOf(
+                                    {
+                                        ExpressiveListItem(
+                                            onClick = {
+                                                nd.max.core.privilege.RootCommands.cmd(nd.max.core.daemon.DaemonCommands.restart(nd.max.MaxManagerPaths.serviceBin())).submit { result ->
+                                                    if (result.isSuccess) {
+                                                        coroutineScope.launch {
+                                                            snackbarHostState.showSnackbar(restartToastText)
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            headlineContent = { Text(stringResource(R.string.restart_service)) },
+                                            supportingContent = { Text(stringResource(R.string.restart_service_desc)) },
+                                            leadingContent = { LeadingIcon(icon = Icons.Rounded.RestartAlt) },
+                                            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+                                        )
+                                    },
+                                    {
+                                        ExpressiveListItem(
+                                            onClick = { showLogBottomSheet = true },
+                                            headlineContent = { Text(stringResource(R.string.save_log)) },
+                                            supportingContent = { Text(stringResource(R.string.save_log_desc)) },
+                                            leadingContent = { LeadingIcon(icon = Icons.Rounded.Save) },
+                                            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.BugReport,
+                                            title = stringResource(R.string.allow_verbose_log),
+                                            summary = stringResource(R.string.allow_verbose_log_desc),
+                                            checked = uiState.debugMode,
+                                            onCheckedChange = settingsViewModel::setDebugMode
+                                        )
+                                    },
+                                    {
+                                        ExpressiveSwitchItem(
+                                            icon = Icons.Rounded.History,
+                                            title = stringResource(R.string.detailed_activity_log),
+                                            summary = stringResource(R.string.detailed_activity_log_desc),
+                                            checked = uiState.detailedLog,
+                                            onCheckedChange = settingsViewModel::setDetailedLog
+                                        )
+                                    }
+                                )
+                            )
+
+                            // إعادة الضبط والبيانات: الأمران اللذان يُعيدان الإعدادات أو يُزيلان التطبيق.
+                            // أمر المالك: مفتاح «تعطيل التعديلات» صار **إعادة كل شيء إلى الوضع الافتراضي**
+                            // — فعلًا يُقال ويُنفّذ، لا مفتاحًا يخفي آخر.
+                            ExpressiveList(
+                                title = stringResource(R.string.settings_reset_section),
+                                content = listOf(
+                                    {
+                                        ExpressiveListItem(
+                                            onClick = { resetConfirm = true },
+                                            headlineContent = { Text(stringResource(R.string.settings_reset_title)) },
+                                            supportingContent = { Text(stringResource(R.string.settings_reset_desc)) },
+                                            leadingContent = {
+                                                LeadingIcon(
+                                                    icon = Icons.Rounded.Restore,
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        )
+                                    },
+                                    {
+                                        ExpressiveListItem(
+                                            onClick = {
+                                                uninstallDialog.showConfirm(
+                                                    title = resources.getString(R.string.uninstall),
+                                                    content = resources.getString(R.string.uninstall_confirm_content),
+                                                    confirm = resources.getString(R.string.yes),
+                                                    dismiss = resources.getString(R.string.no)
+                                                )
+                                            },
+                                            headlineContent = { Text(stringResource(R.string.uninstall), color = MaterialTheme.colorScheme.error) },
+                                            leadingContent = {
+                                                LeadingIcon(
+                                                    icon = Icons.Rounded.Delete,
+                                                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                                                    contentColor = MaterialTheme.colorScheme.error
+                                                )
+                                            },
+                                            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+                                        )
+                                    }
+                                )
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(32.dp),
+                                    strokeWidth = 3.dp
+                                )
+                            }
                         }
                     }
                 }

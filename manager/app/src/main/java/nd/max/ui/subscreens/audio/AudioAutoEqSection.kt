@@ -97,10 +97,11 @@ internal fun AudioAutoEqSection(
     }
 
     val available = snapshot != null && snapshot.bands.isNotEmpty()
+    // بلا طيّ ثانٍ: صار داخل طيّة «أدوات أخرى» في استوديو الصوت، والطيّ داخل الطيّ
+    // يخفي المحتوى خلف نقرتين ويجعل الوصف مغلقًا مرّتين.
     MaxSection(
         title = stringResource(R.string.max_audio_autoeq_title),
         description = stringResource(R.string.max_audio_autoeq_note),
-        collapsible = true,
     ) {
         MaxGroup {
             MaxRow(
