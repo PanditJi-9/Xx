@@ -59,6 +59,7 @@ persist.sys.maxmanager.custom_swappiness	kotlin	prefix:persist.sys.maxmanager.cu
 persist.sys.maxmanager.custom_tcp_congestion	kotlin	prefix:persist.sys.maxmanager.custom_	-	-
 persist.sys.maxmanager.custom_tcp_ecn	kotlin	prefix:persist.sys.maxmanager.custom_	-	-
 persist.sys.maxmanager.custom_tcp_fastopen	kotlin	prefix:persist.sys.maxmanager.custom_	-	-
+persist.sys.maxmanager.custom_tcp_low_latency	kotlin	prefix:persist.sys.maxmanager.custom_	-	-
 persist.sys.maxmanager.custom_tcp_reuse	kotlin	prefix:persist.sys.maxmanager.custom_	-	-
 persist.sys.maxmanager.custom_tcp_sack	kotlin	prefix:persist.sys.maxmanager.custom_	-	-
 persist.sys.maxmanager.custom_tcp_syncookies	kotlin	prefix:persist.sys.maxmanager.custom_	-	-
