@@ -198,6 +198,6 @@ class SystemPropertiesContractTest {
         assertTrue("unknown rust/script values: $badFlags", badFlags.isEmpty())
 
         // العدد مُثبَّت كما في قائمة التجاوز: تغييره الحقيقي مقصود، وتراجعه صامتًا عطب.
-        assertEquals("the declared surface changed size; re-measure, do not re-baseline", 94, table.size)
+        assertEquals("the declared surface changed size; re-measure, do not re-baseline", 95, table.size)
     }
 }
