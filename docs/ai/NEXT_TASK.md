@@ -6450,3 +6450,28 @@ ls /vendor/lib64/ | grep -i 'libc++_shared\|libbinder_ndk'   # شرطان لتح
    الاعتماد على `effects.setEnabled` بجلسة ثانية.
 4. عرض `applyReport()` (آخر حكم قراءة من المنصّة) في الواجهة بدل الاكتفاء بالسجل.
 5. إعادة التحقق على الجهاز من الودجة ٦ (`views=` بعد `APPWIDGET_UPDATE`) — من جولة الودجات.
+
+
+## SCREENSHOTS-OWNER-01 — ست لقطات جديدة وإزالة التكرار من معرض التطبيق — 2026-12-15
+
+**الحالة:** DONE_WITH_CONCERNS — الملفات والعقد والبوابات خضراء والبناء من Actions، والفحص البصري الكامل على شاشة لم يقع.
+
+**المطلوب من المالك:** إضافة ست لقطات PNG (1162×2480) من `DCIM/Screenshots` إلى لقطات التطبيق وحذف المكرّر.
+
+**المنجز:** حُوّلت الست إلى PNG لوحة ٢٥٦ لونًا تحت سقف ٤٠٠ KiB وزوايا سوداء مثل القائم. استُبدل `69-audio-studio.png`
+باستوديو الصوت الحالي و`44-network-scheduler.png` بلقطة Traffic & Scheduler السفلية (كانا تكرار شاشة بالـroute نفسه)؛
+وأُضيفت `73-network-private-dns.png` و`74-network-wifi-mtu.png` (route `networkscheduler`) و`75-storage-care.png`
+و`76-storage-care-review.png` (route `storage_care`). أُبقي `45-storage-detail.png` لأنه route مختلف (`storage_detail`).
+حُدّث `gallery.json` و`docs/screenshots/README.md` ثم أُعيد توليد شبكة `README.md`/`README.ar.md` بالأداة.
+
+**القياس:** `screenshot_gallery --assert`: ٧٦/٧٦ إطارًا، ١٠ مجموعات · `readme_assets --assert` · `store_thumbnails --assert` ·
+`kt_balance --assert` (٣٨٦٤ ملفًا) · `code_health --assert` · `git diff --check` — كلها خضراء. لا Kotlin/موارد/نصوص جديدة.
+الالتزام `44a18856` مدفوع إلى `main` (حمل معه `75e80e14` السابق غير المدفوع، وليس من هذه الجولة — بلا تعديل Kotlin منها).
+**CI:** MaxManager `49564155734` = PENDING_CI · MaxManager docs `49564155601` = PENDING_DOCS_CI.
+
+**المتبقّي:**
+1. فتح `README.md`/`README.ar.md` أو `docs/screenshots/README.md` على GitHub ومراجعة اللقطات الست بالعين؛
+   الصور لم تُفحص بصريًّا على شاشة، وتطابق التسميات مع المحتوى غير مدّعى.
+2. إن أراد المالك لاحقًا إزالة تكرار الشاشات الشبيهة الأخرى (لا تكرار بايتيًّا في الـ٧٢ القديمة) فيلزم قرار
+   بمستوى الشاشة/المسار لا بمطابقة البايتات.
+3. ملفات المالك الأصلية في `DCIM/Screenshots` باقية بلا حذف — إن أراد تنظيفها فبقرار منه.
